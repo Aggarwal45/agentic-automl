@@ -34,6 +34,7 @@ class ExploreResult:
     problem_type_guessed: bool
     rows_loaded: int
     rows_cleaned: int
+    profile: DatasetProfile  # column meanings; made from all rows before the split
     cleaning_log: list[LogEntry]
     split: SplitInfo
     leakage: LeakageReport
@@ -75,6 +76,7 @@ def explore_file(
     (run_dir / "cleaning_plan.json").write_text(
         cleaned.plan.model_dump_json(indent=2), encoding="utf-8"
     )
+    (run_dir / "profile.json").write_text(profile.model_dump_json(indent=2), encoding="utf-8")
 
     predict_columns = None
     if predict_file is not None:
@@ -105,6 +107,7 @@ def explore_file(
         problem_type_guessed=guessed,
         rows_loaded=len(loaded.data),
         rows_cleaned=len(data),
+        profile=profile,
         cleaning_log=cleaned.log,
         split=result.info,
         leakage=leakage,

@@ -1,7 +1,7 @@
 """Pydantic contracts between the LLM and our code (section 6 of PROJECT_PLAN.md).
 
-Phase 1 adds the cleaning contract, Phase 2 the split contract. The pipeline
-contracts are added in Phase 3.
+Phase 1 adds the cleaning contract, Phase 2 the split contract, Phase 3 the task
+and pipeline contracts.
 Plans use lists of objects instead of free-form dictionaries, because LLMs follow
 that shape more reliably.
 """
@@ -185,4 +185,109 @@ class SplitConfig(Strict):
             raise ValueError("a stratified split is only for classification")
         if self.split_column == self.target:
             raise ValueError("the split column cannot be the target")
+        return self
+
+
+# ---------- Phase 3: task and pipeline plan (section 6.1) ----------
+
+Metric = Literal[
+    "roc_auc",
+    "average_precision",
+    "f1",
+    "accuracy",
+    "f1_macro",
+    "log_loss",
+    "rmse",
+    "mae",
+    "rmsle",
+    "r2",
+]
+ModelName = Literal["linear", "random_forest", "xgboost", "lightgbm", "catboost"]
+
+ALLOWED_METRICS: dict[str, set[str]] = {
+    "binary": {"roc_auc", "average_precision", "f1", "accuracy", "log_loss"},
+    "multiclass": {"f1_macro", "accuracy", "log_loss"},
+    "regression": {"rmse", "mae", "rmsle", "r2"},
+}
+
+
+class TaskSpec(Strict):
+    supported: bool
+    problem_type: ProblemType | None = None
+    target: str | None = None
+    positive_label: str | None = None
+    metric: Metric | None = None
+    split: SplitType = "random"
+    split_column: str | None = None
+    confidence: float = Field(ge=0, le=1)
+    reason: str = Field(max_length=500)
+
+    @model_validator(mode="after")
+    def check_complete(self) -> "TaskSpec":
+        if not self.supported:
+            return self
+        if not (self.problem_type and self.target and self.metric):
+            raise ValueError("supported tasks need problem_type, target and metric")
+        if self.metric not in ALLOWED_METRICS[self.problem_type]:
+            raise ValueError(f"{self.metric} does not fit {self.problem_type}")
+        if self.split in {"group", "time"} and not self.split_column:
+            raise ValueError(f"{self.split} split needs split_column")
+        if self.split == "stratified" and self.problem_type == "regression":
+            raise ValueError("stratified split is only for classification")
+        return self
+
+
+class DropColumn(Strict):
+    column: str
+    reason: str = Field(max_length=200)
+
+
+class ImputeRule(Strict):
+    column: str
+    strategy: Literal["median", "mean", "most_frequent", "missing_label"]
+    add_flag: bool = False
+
+
+class EncodeRule(Strict):
+    column: str
+    method: Literal["onehot", "target", "ordinal", "tfidf"]
+
+
+class NewFeature(Strict):
+    name: str = Field(pattern=r"^[A-Za-z][A-Za-z0-9_]{0,40}$")
+    op: Literal[
+        "ratio",
+        "difference",
+        "sum",
+        "product",
+        "log1p",
+        "date_parts",
+        "text_length",
+        "group_mean",
+    ]
+    # ratio, difference: [a, b] means a / b and a - b. group_mean: [group, value].
+    inputs: list[str] = Field(min_length=1, max_length=2)
+
+
+class PipelinePlan(Strict):
+    drop: list[DropColumn] = []
+    impute: list[ImputeRule] = []
+    encode: list[EncodeRule] = []
+    new_features: list[NewFeature] = Field(default=[], max_length=10)
+    selection: Literal["none", "correlation", "importance"] = "none"
+    imbalance: Literal["none", "class_weight", "oversample", "smote"] = "none"
+    target_transform: Literal["none", "log1p"] = "none"
+    models: list[ModelName] = Field(min_length=1, max_length=5)
+    rationale: str = Field(max_length=800)
+
+
+class Review(Strict):
+    diagnosis: str = Field(max_length=800)
+    action: Literal["stop", "revise"]
+    new_plan: PipelinePlan | None = None
+
+    @model_validator(mode="after")
+    def check_plan(self) -> "Review":
+        if self.action == "revise" and self.new_plan is None:
+            raise ValueError("revise needs new_plan")
         return self

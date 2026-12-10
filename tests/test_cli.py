@@ -118,3 +118,73 @@ def test_explore_with_a_rare_class_stops_with_advice(tmp_path):
     assert "'rare' (3 rows)" in result.output
     assert "Merge rare classes" in result.output
     assert not (tmp_path / "out").exists()  # nothing saved when the split is refused
+
+
+# ---------- train ----------
+
+
+def churn_frame(n: int = 200, labels=("left", "stayed")) -> pd.DataFrame:
+    rng = np.random.default_rng(3)
+    x = rng.normal(size=n)
+    return pd.DataFrame(
+        {
+            "x": x.round(4),
+            "city": rng.choice(["Pune", "Goa"], n),
+            "y": np.where(x + rng.normal(scale=0.8, size=n) > 0, *labels),
+        }
+    )
+
+
+def write_plan(path, **parts) -> str:
+    path.write_text(json.dumps({"models": ["linear"], "rationale": "test", **parts}))
+    return str(path)
+
+
+def test_train_prints_the_comparison_table(tmp_path, monkeypatch):
+    monkeypatch.setenv("COLUMNS", "300")
+    csv = write_csv(tmp_path / "churn.csv", churn_frame(labels=("yes", "no")))
+    plan = write_plan(tmp_path / "plan.json")
+    result = run("train", csv, "--target", "y", "--plan", plan, "--out", str(tmp_path / "out"))
+    assert result.exit_code == 0, result.output
+    assert "0 = 'no', 1 = 'yes'; positive class: 'yes' (chosen automatically)" in result.output
+    assert "Model comparison: ROC AUC on 5 CV folds" in result.output
+    assert "dummy" in result.output and "linear" in result.output
+    assert "Test set locked and not opened" in result.output
+    assert not list((tmp_path / "out").rglob("opened.json"))
+
+
+def test_train_stops_and_prints_the_exact_command_for_the_positive_class(tmp_path, monkeypatch):
+    monkeypatch.setenv("COLUMNS", "300")
+    csv = write_csv(tmp_path / "churn.csv", churn_frame())
+    out = str(tmp_path / "out")
+    result = run("train", csv, "--target", "y", "--seed", "3", "--out", out)
+    assert result.exit_code == 2
+    assert "Which class is the positive one" in result.output
+    expected = f"uv run automl train {csv} --target y --seed 3 --out {out} --positive-label left"
+    assert expected in result.output
+    assert "Traceback" not in result.output
+
+
+def test_train_stops_and_prints_the_command_for_a_suspicious_column(tmp_path, monkeypatch):
+    monkeypatch.setenv("COLUMNS", "300")
+    frame = churn_frame(labels=("yes", "no"))
+    frame["after"] = (frame["y"] == "yes") * 10 + np.random.default_rng(0).uniform(size=200)
+    csv = write_csv(tmp_path / "churn.csv", frame)
+    out = str(tmp_path / "out")
+    result = run("train", csv, "--target", "y", "--out", out)
+    assert result.exit_code == 2
+    assert "after: alone it scores 1.000 ROC AUC in CV" in result.output
+    assert f"uv run automl train {csv} --target y --out {out} --drop after" in result.output
+    assert "change its --drop to --keep" in result.output
+
+
+def test_train_with_a_bad_plan_or_metric_gives_a_message_not_a_crash(tmp_path):
+    csv = write_csv(tmp_path / "churn.csv", churn_frame(labels=("yes", "no")))
+    bad = write_plan(tmp_path / "bad.json", models=["svm"])
+    result = run("train", csv, "--target", "y", "--plan", bad, "--out", str(tmp_path / "o"))
+    assert result.exit_code == 1
+    assert "The plan file is not valid" in result.output
+    result = run("train", csv, "--target", "y", "--metric", "rmse", "--out", str(tmp_path / "o"))
+    assert result.exit_code == 1
+    assert "does not fit a binary problem" in result.output
+    assert "Traceback" not in result.output

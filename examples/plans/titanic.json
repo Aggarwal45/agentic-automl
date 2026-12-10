@@ -1,0 +1,15 @@
+{
+  "drop": [{"column": "Ticket", "reason": "ticket codes are almost all different"}],
+  "impute": [{"column": "Age", "strategy": "median", "add_flag": true}],
+  "encode": [{"column": "Pclass", "method": "onehot"}],
+  "new_features": [
+    {"name": "family_size", "op": "sum", "inputs": ["SibSp", "Parch"]},
+    {"name": "log_fare", "op": "log1p", "inputs": ["Fare"]},
+    {"name": "name_length", "op": "text_length", "inputs": ["Name"]}
+  ],
+  "selection": "none",
+  "imbalance": "none",
+  "target_transform": "none",
+  "models": ["linear", "random_forest", "xgboost", "lightgbm", "catboost"],
+  "rationale": "Hand-written Phase 3 plan: family size, log fare and name length; Pclass as a category."
+}

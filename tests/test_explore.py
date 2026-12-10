@@ -54,7 +54,14 @@ def test_problem_type_is_guessed(values, expected):
 def test_order_is_clean_then_split_then_checks_on_training_rows(orders_csv):
     result = explore(orders_csv)
     run = result.run_dir
-    for name in ["cleaning_plan.json", "split.json", "folds.json", "train.parquet", "leakage.json"]:
+    for name in [
+        "cleaning_plan.json",
+        "profile.json",
+        "split.json",
+        "folds.json",
+        "train.parquet",
+        "leakage.json",
+    ]:
         assert (run / name).is_file()
     assert (run / "eda" / "eda.json").is_file()
     assert result.eda.rows == result.split.rows_train

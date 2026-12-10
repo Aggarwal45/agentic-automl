@@ -22,6 +22,16 @@ from automl_agent.data.explore import ExploreError, ExploreResult, explore_file
 from automl_agent.data.loader import LoadError, load_csv
 from automl_agent.data.profiler import ColumnProfile, DatasetProfile, profile_dataframe
 from automl_agent.data.splitter import SplitError
+from automl_agent.ml.metrics import NAMES, shown
+from automl_agent.ml.train_run import (
+    DecisionsNeeded,
+    TrainError,
+    TrainResult,
+    load_plan,
+    train_file,
+)
+from automl_agent.ml.trainer import ModelResult
+from automl_agent.schemas import Metric
 
 app = typer.Typer(help="Agentic AutoML command line.", no_args_is_help=True)
 
@@ -111,6 +121,89 @@ def explore(
         raise typer.Exit(code=1) from None
     console = Console(width=max(Console().width, 120))
     _show_explore(console, file.name, result)
+
+
+@app.command()
+def train(
+    file: Annotated[Path, typer.Argument(help="The CSV file to train on")],
+    target: Annotated[str, typer.Option(help="The column to predict")],
+    plan: Annotated[
+        Path | None, typer.Option(help="A PipelinePlan JSON file. Default: automatic settings")
+    ] = None,
+    problem_type: Annotated[
+        ProblemChoice | None, typer.Option(help="Guessed from the target if not given")
+    ] = None,
+    split: Annotated[
+        SplitChoice | None,
+        typer.Option(help="Default: stratified for classes, random for numbers"),
+    ] = None,
+    split_column: Annotated[
+        str | None, typer.Option(help="The group column or time column")
+    ] = None,
+    seed: Annotated[int | None, typer.Option(help="Default: RANDOM_SEED from settings")] = None,
+    metric: Annotated[
+        str | None, typer.Option(help="Default: chosen from the problem type and class balance")
+    ] = None,
+    positive_label: Annotated[
+        str | None, typer.Option(help="Binary only: the class that counts as positive")
+    ] = None,
+    keep: Annotated[
+        list[str] | None, typer.Option(help="Keep a column the leakage checks asked about")
+    ] = None,
+    drop: Annotated[
+        list[str] | None, typer.Option(help="Drop a column the leakage checks asked about")
+    ] = None,
+    max_minutes: Annotated[
+        float | None, typer.Option(help="Default: RUN_MAX_MINUTES from settings")
+    ] = None,
+    out: Annotated[Path, typer.Option(help="Folder for the run results")] = Path("artifacts"),
+) -> None:
+    """Split, check for leaks, then train every model of a plan on the same CV folds."""
+    settings = get_settings()
+    command = _base_command(
+        file,
+        target,
+        plan=plan,
+        problem_type=problem_type,
+        split=split,
+        split_column=split_column,
+        seed=seed,
+        metric=metric,
+        positive_label=positive_label,
+        keep=keep,
+        drop=drop,
+        max_minutes=max_minutes,
+        out=out,
+    )
+    minutes = settings.run_max_minutes if max_minutes is None else max_minutes
+    try:
+        if metric is not None and metric not in Metric.__args__:
+            raise TrainError(f"Unknown metric '{metric}'. Choose one of: {', '.join(NAMES)}.")
+        result = train_file(
+            file,
+            target,
+            seed=settings.random_seed if seed is None else seed,
+            max_mb=settings.max_upload_mb,
+            max_rows=settings.max_rows,
+            time_limit_seconds=60 * minutes,
+            plan=load_plan(plan) if plan else None,
+            problem_type=problem_type.value if problem_type else None,
+            split=split.value if split else None,
+            split_column=split_column,
+            metric=metric,
+            positive_label=positive_label,
+            keep=keep or [],
+            drop=drop or [],
+            artifacts_dir=out,
+        )
+    except DecisionsNeeded as needed:
+        _show_decisions(needed, command)
+        raise typer.Exit(code=2) from None
+    except (LoadError, CleaningError, SplitError, ExploreError, TrainError) as error:
+        typer.echo(f"Error: {error}", err=True)
+        raise typer.Exit(code=1) from None
+    console = Console(width=max(Console().width, 120))
+    _show_training(console, file.name, result)
 
 
 # Everything printed from the file is wrapped in Text(...), so text inside a cell is
@@ -267,3 +360,153 @@ def _show_leakage(console: Console, result: ExploreResult) -> None:
         action = "dropped" if finding.action == "drop" else "ask the user"
         table.add_row(Text(finding.column), finding.check, Text(finding.detail), action)
     console.print(table)
+
+
+# ---------- train ----------
+
+
+def _quote(value: str) -> str:
+    return f'"{value}"' if any(ch in value for ch in " '&|;<>()$`") else value
+
+
+def _base_command(file: Path, target: str, **options) -> list[str]:
+    """The user's command again, so it can be printed with the missing choices added."""
+    parts = ["uv", "run", "automl", "train", _quote(str(file)), "--target", _quote(target)]
+    for name, value in options.items():
+        flag = "--" + name.replace("_", "-")
+        if name in {"keep", "drop"}:
+            for column in value or []:
+                parts += [flag, _quote(column)]
+        elif value is not None and not (name == "out" and value == Path("artifacts")):
+            parts += [flag, _quote(str(value.value if isinstance(value, StrEnum) else value))]
+    return parts
+
+
+def _show_decisions(needed: DecisionsNeeded, command: list[str]) -> None:
+    """Training did not start. Say what to choose and print the exact command."""
+    lines = ["Training did not start: please choose first. Nothing was trained."]
+    extra: list[str] = []
+    if needed.leak_columns:
+        lines.append("")
+        lines.append("These columns may give away the answer. Keep or drop each one:")
+        for column, reasons in needed.leak_columns.items():
+            lines.append(f"  {column}: {'; '.join(reasons)}")
+            extra += ["--drop", _quote(column)]
+    if needed.positive_classes:
+        lines.append("")
+        classes = ", ".join(f"'{c}'" for c in needed.positive_classes)
+        lines.append(f"Which class is the positive one (the one you want to find)? {classes}")
+        lines.append("Run one of these:")
+        for name in needed.positive_classes:
+            full = command + extra + ["--positive-label", _quote(name)]
+            lines.append("  " + " ".join(full))
+    else:
+        lines.append("Run this:")
+        lines.append("  " + " ".join(command + extra))
+    if needed.leak_columns:
+        lines.append("To keep a column instead, change its --drop to --keep.")
+    lines.append(f"The split and leakage report are in {needed.run_dir}; a re-run makes a new")
+    lines.append("run folder with the same split (same seed).")
+    typer.echo("\n".join(lines), err=True)
+
+
+def _show_training(console: Console, name: str, result: TrainResult) -> None:
+    explored, task = result.explore, result.task
+    console.print(Text(f"File: {name}", style="bold"))
+    removed = explored.rows_loaded - explored.rows_cleaned
+    console.print(
+        f"{explored.rows_cleaned:,} rows after cleaning ({removed:,} removed), "
+        f"{explored.split.rows_train:,} for training, {explored.split.rows_test:,} locked away."
+    )
+    guessed = " (guessed: use --problem-type to change)" if explored.problem_type_guessed else ""
+    console.print(Text(f"Target: {task.target}, problem type: {task.problem_type}{guessed}"))
+    console.print(Text(f"Classes: {_mapping_text(result)}"))
+    column = f", column '{task.split_column}'" if task.split_column else ""
+    console.print(
+        Text(
+            f"Split: {task.split}{column}, seed {explored.config.seed}. CV: {result.n_folds} x "
+            f"{explored.split.fold_kind}, the same folds for every model."
+        )
+    )
+    console.print(Text(f"Metric: {NAMES[task.metric]} ({task.metric})"))
+    for warning in explored.warnings:
+        console.print(Text(f"Warning: {warning}", style="yellow"))
+    _show_columns(console, result)
+    _show_comparison(console, result)
+    console.print(Text(f"Run folder: {result.run_dir}", style="bold"))
+    console.print(
+        "Test set locked and not opened. Every score above comes from the CV folds of the "
+        "training rows."
+    )
+
+
+def _mapping_text(result: TrainResult) -> str:
+    mapping = result.mapping
+    if not mapping.classes:
+        return "none (regression)"
+    text = ", ".join(f"{code} = '{c}'" for code, c in enumerate(mapping.classes))
+    if mapping.positive_label is not None:
+        how = "you chose it" if mapping.positive_chosen_by == "user" else "chosen automatically"
+        text += f"; positive class: '{mapping.positive_label}' ({how})"
+    return text
+
+
+def _show_columns(console: Console, result: TrainResult) -> None:
+    table = Table(title="Columns given to the models")
+    table.add_column("Column", no_wrap=True)
+    table.add_column("How it is prepared (fitted inside each fold)")
+    for column, rule in result.recipe.rules.items():
+        table.add_row(Text(column), Text(rule.note))
+    console.print(table)
+    if result.recipe.excluded:
+        table = Table(title="Columns not used")
+        table.add_column("Column", no_wrap=True)
+        table.add_column("Why")
+        for column, why in result.recipe.excluded.items():
+            table.add_row(Text(column), Text(why))
+        console.print(table)
+    if result.kept:
+        console.print(Text(f"Kept by your choice: {', '.join(result.kept)}"))
+
+
+def _show_comparison(console: Console, result: TrainResult) -> None:
+    metric = result.task.metric
+    order = {"ok": 0, "failed": 1, "skipped": 2}
+    rows = sorted(result.results, key=lambda r: (order[r.status], -(r.mean or 0)))
+    dummy = next((r for r in result.results if r.model == "dummy" and r.status == "ok"), None)
+    table = Table(title=f"Model comparison: {NAMES[metric]} on {result.n_folds} CV folds")
+    table.add_column("Model", no_wrap=True)
+    table.add_column(f"CV {NAMES[metric]}", justify="right")
+    table.add_column("Spread", justify="right")
+    table.add_column("Train", justify="right")
+    table.add_column("Fold scores")
+    table.add_column("Seconds", justify="right")
+    table.add_column("Beats dummy")
+    table.add_column("Status")
+    for row in rows:
+        table.add_row(*_comparison_row(row, metric, dummy))
+    console.print(table)
+    lower = metric in {"log_loss", "rmse", "mae", "rmsle"}
+    console.print(
+        f"{'Lower' if lower else 'Higher'} is better. Spread: standard deviation over the folds. "
+        "Train: the score on each fold's own training rows (a big gap means overfitting)."
+    )
+
+
+def _comparison_row(row: ModelResult, metric: str, dummy: ModelResult | None) -> list:
+    if row.status != "ok":
+        return [row.model, "-", "-", "-", "-", f"{row.seconds:.1f}", "-", Text(row.error)]
+    folds = ", ".join(f"{shown(metric, s):.3f}" for s in row.fold_scores)
+    beats = "-" if row.model == "dummy" or dummy is None else "no"
+    if beats == "no" and row.mean > dummy.mean:
+        beats = "yes"
+    return [
+        row.model,
+        f"{shown(metric, row.mean):.4f}",
+        f"{row.std:.4f}",
+        f"{shown(metric, row.train_mean):.4f}",
+        folds,
+        f"{row.seconds:.1f}",
+        beats,
+        "ok",
+    ]

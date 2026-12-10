@@ -1,0 +1,4 @@
+{
+  "models": ["linear", "random_forest", "xgboost", "lightgbm", "catboost"],
+  "rationale": "Hand-written Phase 3 plan: 13 clean measurements, so automatic settings only."
+}

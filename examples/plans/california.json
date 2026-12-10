@@ -1,0 +1,9 @@
+{
+  "new_features": [
+    {"name": "rooms_per_person", "op": "ratio", "inputs": ["AveRooms", "AveOccup"]},
+    {"name": "bedroom_share", "op": "ratio", "inputs": ["AveBedrms", "AveRooms"]},
+    {"name": "log_population", "op": "log1p", "inputs": ["Population"]}
+  ],
+  "models": ["linear", "random_forest", "xgboost", "lightgbm", "catboost"],
+  "rationale": "Hand-written Phase 3 plan: rooms per person, bedroom share and log population."
+}
