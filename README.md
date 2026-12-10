@@ -22,3 +22,17 @@ Describe a CSV file and see what the default cleaning would change:
 ```text
 uv run automl profile tests/data/messy.csv
 ```
+
+Split the data, lock the test set, and run EDA and leakage checks on the training rows:
+
+```text
+uv run automl explore data/titanic.csv --target Survived
+uv run automl explore data/titanic.csv --target Survived --predict-file data/test.csv
+uv run automl explore sales.csv --target total --problem-type regression --split time --split-column date --seed 7
+```
+
+Options: `--problem-type binary|multiclass|regression` (guessed if not given),
+`--split random|stratified|group|time`, `--split-column` (for group and time splits),
+`--seed` (default `RANDOM_SEED`), `--predict-file` and `--out` (default `artifacts`).
+Each run gets its own folder in `artifacts/runs/`. The test set is saved in `locked/` and only
+`ml/evaluator.py` may open it, once per run.

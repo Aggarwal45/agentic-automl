@@ -1,6 +1,7 @@
 """Pydantic contracts between the LLM and our code (section 6 of PROJECT_PLAN.md).
 
-Phase 1 adds the cleaning contract. The pipeline contracts are added in Phase 3.
+Phase 1 adds the cleaning contract, Phase 2 the split contract. The pipeline
+contracts are added in Phase 3.
 Plans use lists of objects instead of free-form dictionaries, because LLMs follow
 that shape more reliably.
 """
@@ -155,4 +156,33 @@ class CleaningPlan(Strict):
                 )
             if step.action in CONVERT_STEPS:
                 converted[step.column] = step.action
+        return self
+
+
+# ---------- Phase 2: split ----------
+
+ProblemType = Literal["binary", "multiclass", "regression"]
+SplitType = Literal["random", "stratified", "group", "time"]
+
+
+class SplitConfig(Strict):
+    """How the rows are split into training and test parts, and into CV folds."""
+
+    target: str
+    problem_type: ProblemType
+    split: SplitType
+    split_column: str | None = None
+    seed: int
+
+    @model_validator(mode="after")
+    def check_split(self) -> "SplitConfig":
+        # The same rules as TaskSpec in section 6.1 of PROJECT_PLAN.md.
+        if self.split in {"group", "time"} and not self.split_column:
+            raise ValueError(f"a {self.split} split needs split_column")
+        if self.split in {"random", "stratified"} and self.split_column:
+            raise ValueError("split_column is only used for a group or time split")
+        if self.split == "stratified" and self.problem_type == "regression":
+            raise ValueError("a stratified split is only for classification")
+        if self.split_column == self.target:
+            raise ValueError("the split column cannot be the target")
         return self

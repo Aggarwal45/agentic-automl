@@ -155,9 +155,6 @@ def _number_profile(
         )
     elif has_markers:
         found["warnings"].append("numbers stored as text because of missing-value markers")
-    q1, q3 = numbers.quantile([0.25, 0.75])
-    spread = q3 - q1
-    outside = (numbers < q1 - 1.5 * spread) | (numbers > q3 + 1.5 * spread)
     skew = numbers.skew() if len(numbers) >= 3 else None
     return ColumnProfile(
         **{
@@ -168,9 +165,21 @@ def _number_profile(
             "maximum": float(numbers.max()),
             "median": float(numbers.median()),
             "skew": None if skew is None or pd.isna(skew) else round(float(skew), 2),
-            "outliers": int(outside.sum()) if spread > 0 else 0,
+            "outliers": iqr_outliers(numbers),
         }
     )
+
+
+def iqr_outliers(numbers: pd.Series) -> int:
+    """Values more than 1.5 times the middle spread (IQR) below Q1 or above Q3."""
+    numbers = numbers.dropna()
+    if numbers.empty:
+        return 0
+    q1, q3 = numbers.quantile([0.25, 0.75])
+    spread = q3 - q1
+    if spread <= 0:
+        return 0
+    return int(((numbers < q1 - 1.5 * spread) | (numbers > q3 + 1.5 * spread)).sum())
 
 
 def _looks_like_id(
