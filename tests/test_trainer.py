@@ -64,10 +64,10 @@ def test_the_dummy_scores_about_half_roc_auc(run):
 def test_a_failing_model_is_reported_and_the_others_finish(run, monkeypatch):
     real = trainer.make_model
 
-    def broken(name, problem_type, seed):
+    def broken(name, problem_type, seed, params=None):
         if name == "random_forest":
             raise RuntimeError("out of memory")
-        return real(name, problem_type, seed)
+        return real(name, problem_type, seed, params)
 
     monkeypatch.setattr(trainer, "make_model", broken)
     results = by_name(train(*run, plan("linear", "random_forest", "lightgbm")))

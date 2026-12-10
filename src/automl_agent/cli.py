@@ -1,9 +1,11 @@
 """Command line interface. Run it with: uv run automl --help"""
 
+import json
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated
 
+import pandas as pd
 import typer
 from rich.console import Console
 from rich.table import Table
@@ -22,7 +24,12 @@ from automl_agent.data.explore import ExploreError, ExploreResult, explore_file
 from automl_agent.data.loader import LoadError, load_csv
 from automl_agent.data.profiler import ColumnProfile, DatasetProfile, profile_dataframe
 from automl_agent.data.splitter import SplitError
+from automl_agent.ml.export import ModelFileError
+from automl_agent.ml.final_test import FinalTestError
 from automl_agent.ml.metrics import NAMES, shown
+from automl_agent.ml.predict import PredictError, predict_file
+from automl_agent.ml.run import RunResult, finish_run, run_file
+from automl_agent.ml.target import TargetError
 from automl_agent.ml.train_run import (
     DecisionsNeeded,
     TrainError,
@@ -31,6 +38,7 @@ from automl_agent.ml.train_run import (
     train_file,
 )
 from automl_agent.ml.trainer import ModelResult
+from automl_agent.ml.tuner import DEFAULT_TRIALS, TuningError
 from automl_agent.schemas import Metric
 
 app = typer.Typer(help="Agentic AutoML command line.", no_args_is_help=True)
@@ -206,6 +214,163 @@ def train(
     _show_training(console, file.name, result)
 
 
+RUN_ERRORS = (
+    LoadError,
+    CleaningError,
+    SplitError,
+    ExploreError,
+    TrainError,
+    TuningError,
+    TargetError,
+    FinalTestError,
+    ModelFileError,
+)
+
+
+@app.command()
+def run(
+    file: Annotated[Path, typer.Argument(help="The CSV file to learn from")],
+    target: Annotated[str, typer.Option(help="The column to predict")],
+    plan: Annotated[
+        Path | None, typer.Option(help="A PipelinePlan JSON file. Default: automatic settings")
+    ] = None,
+    problem_type: Annotated[
+        ProblemChoice | None, typer.Option(help="Guessed from the target if not given")
+    ] = None,
+    split: Annotated[
+        SplitChoice | None,
+        typer.Option(help="Default: stratified for classes, random for numbers"),
+    ] = None,
+    split_column: Annotated[
+        str | None, typer.Option(help="The group column or time column")
+    ] = None,
+    seed: Annotated[int | None, typer.Option(help="Default: RANDOM_SEED from settings")] = None,
+    metric: Annotated[
+        str | None, typer.Option(help="Default: chosen from the problem type and class balance")
+    ] = None,
+    positive_label: Annotated[
+        str | None, typer.Option(help="Binary only: the class that counts as positive")
+    ] = None,
+    keep: Annotated[
+        list[str] | None, typer.Option(help="Keep a column the leakage checks asked about")
+    ] = None,
+    drop: Annotated[
+        list[str] | None, typer.Option(help="Drop a column the leakage checks asked about")
+    ] = None,
+    sensitive: Annotated[
+        list[str] | None, typer.Option(help="A column to check fairness for (can repeat)")
+    ] = None,
+    trials: Annotated[
+        int, typer.Option(min=1, help="At most this many tuning trials per model")
+    ] = DEFAULT_TRIALS,
+    max_minutes: Annotated[
+        float | None, typer.Option(help="Default: RUN_MAX_MINUTES from settings")
+    ] = None,
+    out: Annotated[Path, typer.Option(help="Folder for the run results")] = Path("artifacts"),
+) -> None:
+    """Everything: train, tune the best 2 models, test once, save the model and a report."""
+    settings = get_settings()
+    command = _base_command(
+        file,
+        target,
+        command="run",
+        plan=plan,
+        problem_type=problem_type,
+        split=split,
+        split_column=split_column,
+        seed=seed,
+        metric=metric,
+        positive_label=positive_label,
+        keep=keep,
+        drop=drop,
+        sensitive=sensitive,
+        trials=None if trials == DEFAULT_TRIALS else trials,
+        max_minutes=max_minutes,
+        out=out,
+    )
+    minutes = settings.run_max_minutes if max_minutes is None else max_minutes
+    try:
+        if metric is not None and metric not in Metric.__args__:
+            raise TrainError(f"Unknown metric '{metric}'. Choose one of: {', '.join(NAMES)}.")
+        result = run_file(
+            file,
+            target,
+            seed=settings.random_seed if seed is None else seed,
+            max_mb=settings.max_upload_mb,
+            max_rows=settings.max_rows,
+            time_limit_seconds=60 * minutes,
+            n_trials=trials,
+            sensitive=sensitive or [],
+            plan=load_plan(plan) if plan else None,
+            problem_type=problem_type.value if problem_type else None,
+            split=split.value if split else None,
+            split_column=split_column,
+            metric=metric,
+            positive_label=positive_label,
+            keep=keep or [],
+            drop=drop or [],
+            artifacts_dir=out,
+        )
+    except DecisionsNeeded as needed:
+        _show_decisions(needed, command)
+        raise typer.Exit(code=2) from None
+    except RUN_ERRORS as error:
+        typer.echo(f"Error: {error}", err=True)
+        raise typer.Exit(code=1) from None
+    console = Console(width=max(Console().width, 120))
+    _show_training(console, file.name, result.trained, tested=True)
+    _show_run(console, result)
+
+
+@app.command()
+def predict(
+    run_folder: Annotated[Path, typer.Argument(help="The folder of a finished run")],
+    file: Annotated[Path, typer.Argument(help="The CSV file with new rows")],
+    out: Annotated[
+        Path | None, typer.Option(help="Where to save. Default: <file>_predictions.csv")
+    ] = None,
+) -> None:
+    """Predict every row of a new CSV file with a saved model. Keeps the row order."""
+    settings = get_settings()
+    out = out or file.with_name(f"{file.stem}_predictions.csv")
+    try:
+        if out.resolve() == file.resolve():
+            raise PredictError("The output file cannot be the input file.")
+        result = predict_file(
+            run_folder, file, max_mb=settings.max_upload_mb, max_rows=settings.max_rows
+        )
+    except (LoadError, CleaningError, PredictError, ModelFileError) as error:
+        typer.echo(f"Error: {error}", err=True)
+        raise typer.Exit(code=1) from None
+    result.table.to_csv(out, index=False, encoding="utf-8")
+    console = Console(width=max(Console().width, 120))
+    console.print(Text(f"{len(result.table):,} rows predicted, in the same order as {file.name}."))
+    predicted = result.table[result.column]
+    if not pd.api.types.is_numeric_dtype(predicted):
+        counts = predicted.value_counts()
+        console.print(Text("Predictions: " + ", ".join(f"{c}: {n}" for c, n in counts.items())))
+    console.print(Text(f"Saved: {out}", style="bold"))
+
+
+@app.command()
+def report(
+    run_folder: Annotated[Path, typer.Argument(help="The folder of a tested run")],
+) -> None:
+    """Build the report again from the saved files. Never opens the test set again."""
+    try:
+        problems, path = finish_run(run_folder)
+    except (TrainError, ModelFileError) as error:
+        typer.echo(f"Error: {error}", err=True)
+        raise typer.Exit(code=1) from None
+    console = Console(width=max(Console().width, 120))
+    for problem in problems:
+        console.print(Text(f"Problem: {problem}", style="yellow"))
+    if path is None:
+        raise typer.Exit(code=1)
+    console.print(Text(f"Report: {path}", style="bold"))
+    console.print("Built from saved files. The test set was not opened again.")
+
+
 # Everything printed from the file is wrapped in Text(...), so text inside a cell is
 # shown as plain text and never read as formatting commands.
 
@@ -369,12 +534,12 @@ def _quote(value: str) -> str:
     return f'"{value}"' if any(ch in value for ch in " '&|;<>()$`") else value
 
 
-def _base_command(file: Path, target: str, **options) -> list[str]:
+def _base_command(file: Path, target: str, command: str = "train", **options) -> list[str]:
     """The user's command again, so it can be printed with the missing choices added."""
-    parts = ["uv", "run", "automl", "train", _quote(str(file)), "--target", _quote(target)]
+    parts = ["uv", "run", "automl", command, _quote(str(file)), "--target", _quote(target)]
     for name, value in options.items():
         flag = "--" + name.replace("_", "-")
-        if name in {"keep", "drop"}:
+        if name in {"keep", "drop", "sensitive"}:
             for column in value or []:
                 parts += [flag, _quote(column)]
         elif value is not None and not (name == "out" and value == Path("artifacts")):
@@ -410,7 +575,7 @@ def _show_decisions(needed: DecisionsNeeded, command: list[str]) -> None:
     typer.echo("\n".join(lines), err=True)
 
 
-def _show_training(console: Console, name: str, result: TrainResult) -> None:
+def _show_training(console: Console, name: str, result: TrainResult, tested: bool = False) -> None:
     explored, task = result.explore, result.task
     console.print(Text(f"File: {name}", style="bold"))
     removed = explored.rows_loaded - explored.rows_cleaned
@@ -433,6 +598,8 @@ def _show_training(console: Console, name: str, result: TrainResult) -> None:
         console.print(Text(f"Warning: {warning}", style="yellow"))
     _show_columns(console, result)
     _show_comparison(console, result)
+    if tested:
+        return
     console.print(Text(f"Run folder: {result.run_dir}", style="bold"))
     console.print(
         "Test set locked and not opened. Every score above comes from the CV folds of the "
@@ -510,3 +677,57 @@ def _comparison_row(row: ModelResult, metric: str, dummy: ModelResult | None) ->
         beats,
         "ok",
     ]
+
+
+# ---------- run ----------
+
+
+def _show_run(console: Console, result: RunResult) -> None:
+    metric = result.trained.task.metric
+    problem_type = result.trained.task.problem_type
+    table = Table(title=f"Tuning on the same CV folds: {NAMES[metric]}")
+    table.add_column("Model", no_wrap=True)
+    table.add_column("Trials", justify="right")
+    table.add_column("Default (trial 1)", justify="right")
+    table.add_column("Best", justify="right")
+    table.add_column("Best trial", justify="right")
+    table.add_column("Stopped by")
+    for tuning in result.tunings:
+        best = tuning.best()
+        default = tuning.trials[0]
+        table.add_row(
+            tuning.model,
+            str(len(tuning.trials)),
+            f"{shown(metric, default.mean):.4f}",
+            f"{shown(metric, best.mean):.4f}",
+            str(best.number),
+            tuning.stopped_by,
+        )
+    console.print(table)
+    console.print(Text(f"Winner: {result.winner.model}. {result.winner.reason}", style="bold"))
+    if problem_type == "binary":
+        console.print(Text(f"Threshold {result.threshold.value:.2f}: {result.threshold.note}"))
+    scores = _saved_scores(result.run_dir)
+    if scores:
+        low, high = scores["interval"]
+        console.print(
+            Text(
+                f"Test {NAMES[metric]}: {scores['shown']:.4f} (95% range {low:.4f} to {high:.4f}) "
+                f"on {scores['rows']:,} test rows. Simple guess: {scores['dummy_shown']:.4f}.",
+                style="bold green",
+            )
+        )
+    for problem in result.problems:
+        console.print(Text(f"Problem: {problem}", style="yellow"))
+    console.print(Text(f"Run folder: {result.run_dir}", style="bold"))
+    if result.report:
+        console.print(Text(f"Report: {result.report}", style="bold"))
+    console.print(
+        "The winner, its settings and its threshold were saved before the test set was opened. "
+        "The test set was opened once."
+    )
+
+
+def _saved_scores(run_dir: Path) -> dict | None:
+    path = run_dir / "test" / "scores.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None

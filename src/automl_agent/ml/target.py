@@ -85,3 +85,20 @@ def _positive(classes: list[str], chosen: str | None) -> tuple[str, str]:
     if positive is None:
         raise PositiveLabelNeeded(classes)
     return folded[positive], "automatic"
+
+
+def to_codes(values: pd.Series, mapping: TargetMapping) -> pd.Series:
+    """Original target values to the codes the models use, with a saved mapping."""
+    if mapping.problem_type == "regression":
+        return values.astype("float64")
+    codes = {c: code for code, c in enumerate(mapping.classes)}
+    texts = values.map(label)
+    unknown = sorted(set(texts) - set(codes))
+    if unknown:
+        raise TargetError(f"Unknown target classes: {', '.join(unknown)}")
+    return texts.map(codes).astype("int64")
+
+
+def to_labels(codes, mapping: TargetMapping) -> list[str]:
+    """Codes back to the original class text, for example 1 -> "Yes"."""
+    return [mapping.classes[int(code)] for code in codes]

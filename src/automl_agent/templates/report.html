@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Model report: {{ target }}</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; max-width: 960px;
+         margin: 2rem auto; padding: 0 1rem; color: #1d2329; line-height: 1.5; }
+  h1 { font-size: 1.7rem; margin-bottom: 0.2rem; }
+  h2 { font-size: 1.3rem; margin-top: 2.2rem; border-bottom: 2px solid #e3e7ea; padding-bottom: 0.3rem; }
+  .muted { color: #5c6770; font-size: 0.9rem; }
+  .summary { background: #f2f7f3; border: 1px solid #cfe3d4; border-radius: 8px; padding: 1rem 1.3rem; }
+  .big { font-size: 1.25rem; font-weight: 600; }
+  .note { background: #fff8e6; border-left: 4px solid #e0b33a; padding: 0.6rem 1rem; margin: 1rem 0; }
+  .problem { background: #fdeeee; border-left: 4px solid #c64545; padding: 0.6rem 1rem; }
+  table { border-collapse: collapse; width: 100%; margin: 0.8rem 0; font-size: 0.93rem; }
+  th, td { text-align: left; padding: 0.35rem 0.6rem; border-bottom: 1px solid #e3e7ea; vertical-align: top; }
+  th { background: #f5f7f8; }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  tr.winner td { background: #eaf5ec; font-weight: 600; }
+  img { max-width: 100%; height: auto; }
+  dt { font-weight: 600; margin-top: 0.5rem; }
+  dd { margin-left: 1rem; }
+</style>
+</head>
+<body>
+
+<h1>Model report: predicting “{{ target }}”</h1>
+<p class="muted">File {{ file }} · run {{ run_id }} · started {{ created }} · report built {{ built }}</p>
+
+{% if problems %}
+<div class="problem">
+  <strong>Some parts of this report could not be made.</strong> The numbers that are shown are
+  still correct. To retry, run <code>uv run automl report RUN_FOLDER</code> with the folder of this
+  run ({{ run_id }}). The test set will not be opened again.
+  <ul>{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<!-- 1. Summary -->
+<h2>1. Summary</h2>
+<div class="summary">
+  <p>This model predicts <strong>{{ target }}</strong>: for every row it answers {{ question }}.</p>
+  <p>The best method was <strong>{{ winner_name }}</strong>. How it works: {{ winner_idea }}</p>
+  {% if scores %}
+  <p class="big">On {{ scores.rows }} rows it had never seen, its {{ metric_name }} was
+    {{ fmt(scores.shown) }} (95% range {{ fmt(scores.interval[0]) }} to {{ fmt(scores.interval[1]) }}).
+    A simple guess scores {{ fmt(scores.dummy_shown) }}.</p>
+  {% else %}
+  <p>The test scores are not available (see the problems above).</p>
+  {% endif %}
+  <p>{{ metric_sentence }}</p>
+</div>
+
+<!-- 2. Test -->
+<h2>2. How good is it on new data?</h2>
+{% if scores %}
+<p>These numbers come from the test rows: {{ scores.rows }} rows that were locked away at the start
+and used once, after the model was chosen. They show what to expect on new data.</p>
+<table>
+  <tr><th>Measure</th><th class="num">Value</th><th>What it means</th></tr>
+  <tr><td><strong>{{ metric_name }}</strong> (main measure)</td>
+      <td class="num"><strong>{{ fmt(scores.shown) }}</strong></td><td>{{ metric_sentence }}</td></tr>
+  {% for e in extras %}
+  <tr><td>{{ e.name }}</td><td class="num">{{ fmt(e.value) }}</td><td>{{ e.sentence }}</td></tr>
+  {% endfor %}
+  <tr><td>Simple guess ({{ metric_name }})</td><td class="num">{{ fmt(scores.dummy_shown) }}</td>
+      <td>The score of always guessing from the training data alone (the class shares or the average).</td></tr>
+</table>
+<p class="muted">95% range of the main measure: from {{ scores.bootstrap_samples }} random resamples of the test rows
+{%- if scores.bootstrap_skipped %} ({{ scores.bootstrap_skipped }} resamples with only one class were skipped){% endif %}.</p>
+{% for sentence in outcome %}<p>{{ sentence }}</p>{% endfor %}
+{% if threshold.searched %}
+<p class="note">The model answers ‘{{ positive }}’ when its chance is {{ "%.0f"|format(threshold.value * 100) }}% or more.
+{{ threshold.note }}</p>
+{% elif problem_type == "binary" %}
+<p class="note">{{ threshold.note }}</p>
+{% endif %}
+{% if threshold_table %}
+<h3>What if the model said ‘{{ positive }}’ earlier or later?</h3>
+<p>The model gives every row a chance of being ‘{{ positive }}’. The threshold is the chance from
+which it answers ‘{{ positive }}’. A lower threshold finds more of the real ‘{{ positive }}’ rows,
+but more of its ‘{{ positive }}’ answers are false alarms. A higher threshold gives fewer false
+alarms, but misses more real ‘{{ positive }}’ rows. Choose what costs less in your situation.</p>
+<table>
+  <tr><th class="num">Threshold</th>
+      <th class="num">Real ‘{{ positive }}’ rows found</th>
+      <th class="num">‘{{ positive }}’ answers that are right</th>
+      <th class="num">Rows marked ‘{{ positive }}’</th><th></th></tr>
+  {% for row in threshold_table %}
+  <tr{% if (row.threshold - threshold.value)|abs < 0.00001 %} class="winner"{% endif %}>
+    <td class="num">{{ "%.0f"|format(row.threshold * 100) }}%</td>
+    <td class="num">{{ row.found }} of {{ row.real_positives }}{% if row.found_share is not none %} ({{ "%.0f"|format(row.found_share * 100) }}%){% endif %}</td>
+    <td class="num">{% if row.right_share is not none %}{{ row.found }} of {{ row.answered }} ({{ "%.0f"|format(row.right_share * 100) }}%){% else %}no ‘{{ positive }}’ answers{% endif %}</td>
+    <td class="num">{{ row.answered }} of {{ row.rows }} ({{ "%.0f"|format(row.marked_share * 100) }}%)</td>
+    <td>{% if (row.threshold - threshold.value)|abs < 0.00001 %}used by the model{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table>
+<p class="muted">These numbers come from the training rows, each predicted by a model that did not learn
+from it (out-of-fold predictions). The test rows were not used. This table is only information:
+the saved model still uses the threshold {{ "%.0f"|format(threshold.value * 100) }}%, and the test
+scores above were measured with it.</p>
+{% endif %}
+{% if charts.result %}<img alt="Test results chart" src="data:image/png;base64,{{ charts.result }}">{% endif %}
+
+{% if problem_type != "regression" %}
+<table>
+  <tr><th>Class</th><th class="num">Test rows</th><th class="num">Model said</th>
+      <th class="num">Found (recall)</th><th class="num">Right when it said so (precision)</th></tr>
+  {% for row in scores.per_class %}
+  <tr><td>{{ row["class"] }}</td><td class="num">{{ row.rows }}</td><td class="num">{{ row.predicted }}</td>
+      <td class="num">{{ "%.0f"|format(row.recall * 100) }}%</td><td class="num">{{ "%.0f"|format(row.precision * 100) }}%</td></tr>
+  {% endfor %}
+</table>
+{% else %}
+<p>The 10 test rows with the largest errors (row number in your file, counting the first data row as 0):</p>
+<table>
+  <tr><th class="num">Row</th><th class="num">True</th><th class="num">Predicted</th><th class="num">Error</th></tr>
+  {% for e in scores.largest_errors %}
+  <tr><td class="num">{{ e.row }}</td><td class="num">{{ fmt(e.actual) }}</td><td class="num">{{ fmt(e.predicted) }}</td><td class="num">{{ fmt(e.error) }}</td></tr>
+  {% endfor %}
+</table>
+{% endif %}
+{% else %}
+<p>Not available.</p>
+{% endif %}
+
+<!-- 3. Winner -->
+<h2>3. Which method won, and why?</h2>
+<p>Every method was trained and scored on the same {{ steps.n_folds }} parts (folds) of the training rows,
+so the comparison is fair. The test rows were not used to choose.</p>
+{% if charts.comparison %}<img alt="Model comparison chart" src="data:image/png;base64,{{ charts.comparison }}">{% endif %}
+<table>
+  <tr><th>Method</th><th>How it works</th><th class="num">CV {{ metric_name }}</th>
+      <th class="num">Ups and downs between folds</th><th class="num">Seconds</th></tr>
+  {% for row in comparison %}
+  <tr{% if row.winner %} class="winner"{% endif %}>
+    <td>{{ row.name }}{% if row.winner %} (winner){% elif row.tuned %} (tuned){% endif %}</td>
+    <td>{{ row.idea }}</td>
+    {% if row.ok %}
+    <td class="num">{{ fmt(row.cv) }}</td><td class="num">± {{ "%.3f"|format(row.spread) }}</td>
+    {% else %}
+    <td class="num">-</td><td>did not finish: {{ row.error }}</td>
+    {% endif %}
+    <td class="num">{{ "%.1f"|format(row.seconds) }}</td>
+  </tr>
+  {% endfor %}
+</table>
+<p class="muted">{% if lower_is_better %}Lower is better.{% else %}Higher is better.{% endif %} These scores use each method's default settings.</p>
+
+<p>The best {{ tuning|length }} method(s) were then tuned: other settings were tried, on the same folds.
+Trial 1 is always the default setting, so tuning can only keep or improve the score.</p>
+<table>
+  <tr><th>Method</th><th class="num">Trials</th><th class="num">Default CV</th><th class="num">Best CV</th><th>Best settings</th><th>Stopped by</th></tr>
+  {% for t in tuning %}
+  <tr><td>{{ t.name }}</td><td class="num">{{ t.trials }}{% if t.failed %} ({{ t.failed }} failed){% endif %}</td>
+      <td class="num">{{ fmt(t.default) }}</td><td class="num">{{ fmt(t.best) }} (trial {{ t.best_trial }})</td>
+      <td>{{ t.settings }}</td><td>{{ t.stopped_by }}</td></tr>
+  {% endfor %}
+</table>
+<p class="{% if practically_equal %}note{% endif %}"><strong>Why {{ winner_name }} won:</strong> {{ winner_reason }}</p>
+
+<!-- 4. Importance -->
+<h2>4. What does the model look at?</h2>
+{% if explain %}
+{% if charts.importance %}<img alt="Importance chart" src="data:image/png;base64,{{ charts.importance }}">{% endif %}
+<table>
+  <tr><th>Input</th><th class="num">Importance</th></tr>
+  {% for f in explain.features %}<tr><td>{{ f.feature }}</td><td class="num">{{ "%.4f"|format(f.value) }}</td></tr>{% endfor %}
+</table>
+<p>These numbers explain a copy of the winning model, trained with the same settings on one
+cross-validation fold: about 80% of the training rows. They were measured on the other rows of that
+fold, which the copy did not learn from. The model you download learned from all training rows, so
+its numbers can differ a little.</p>
+<p class="muted">Method: {{ explain.method }}. {{ explain.note }}
+{% if explain.shap_error %} SHAP did not work for this model ({{ explain.shap_error }}), so permutation importance was used:
+how much the score drops when the values of one column are shuffled.{% endif %}</p>
+<p class="note"><strong>Importance does not mean cause.</strong> It shows what the model uses to make its guess,
+not what makes the result happen. Changing an important input in real life does not have to change the result.</p>
+{% else %}
+<p>Not available.</p>
+{% endif %}
+
+<!-- 5. Error groups -->
+<h2>5. Where does it make the most mistakes?</h2>
+{% if errors %}
+<p>Found from the {{ errors.made_from }}: each row was predicted by a model that did not learn from it.
+Overall {{ errors.measure }}: <strong>{{ errors.overall }}</strong>.</p>
+{% if errors.groups %}
+<table>
+  <tr><th>Group of rows</th><th class="num">Rows</th><th class="num">Share of rows</th><th class="num">{{ errors.measure|capitalize }}</th></tr>
+  {% for g in errors.groups %}
+  <tr><td>{{ g.rule }}</td><td class="num">{{ g.rows }}</td><td class="num">{{ g.share }}</td><td class="num">{{ g.error }}</td></tr>
+  {% endfor %}
+</table>
+<p class="muted">Use these groups with care: predictions for them are less reliable.</p>
+{% else %}
+<p>No group was clearly worse than the rest.</p>
+{% endif %}
+{% else %}
+<p>Not available.</p>
+{% endif %}
+
+<!-- 6. Overfitting -->
+<h2>6. Does it only memorize?</h2>
+{% if overfit %}
+<table>
+  <tr><th>Rows</th><th class="num">{{ metric_name }}</th><th>Meaning</th></tr>
+  <tr><td>Training rows</td><td class="num">{{ fmt(overfit.train) }}</td><td>Rows the final model learned from.</td></tr>
+  <tr><td>Cross-validation</td><td class="num">{{ fmt(overfit.cv) }} ± {{ "%.3f"|format(overfit.cv_spread) }}</td><td>Rows predicted by a model that did not learn from them.</td></tr>
+  <tr><td>Test rows</td><td class="num">{{ fmt(overfit.test) }}</td><td>Rows locked away until the end.</td></tr>
+</table>
+{% for s in overfit.sentences %}<p>{{ s }}</p>{% endfor %}
+{% else %}
+<p>Not available.</p>
+{% endif %}
+
+<!-- 7. Fairness -->
+{% if fairness %}
+<h2>7. Fairness check</h2>
+<p class="note"><strong>This is a check, not proof that the model is fair.</strong> It compares results between
+groups of the test rows. Small groups give unreliable numbers.</p>
+{% for f in fairness %}
+<h3>{{ f.column }}</h3>
+<table>
+  <tr><th>Group</th><th class="num">Test rows</th>
+  {% if problem_type == "regression" %}<th class="num">Average true</th><th class="num">Average predicted</th><th class="num">Average error</th>
+  {% else %}<th class="num">Accuracy</th>{% if problem_type == "binary" %}<th class="num">Really ‘{{ positive }}’</th><th class="num">Predicted ‘{{ positive }}’</th><th class="num">Found (recall)</th>{% endif %}{% endif %}
+  <th></th></tr>
+  {% for g in f.groups %}
+  <tr><td>{{ g.group }}</td><td class="num">{{ g.rows }}</td>
+  {% if problem_type == "regression" %}
+    <td class="num">{{ fmt(g.mean_actual) }}</td><td class="num">{{ fmt(g.mean_predicted) }}</td><td class="num">{{ fmt(g.mae) }}</td>
+  {% else %}
+    <td class="num">{{ "%.0f"|format(g.accuracy * 100) }}%</td>
+    {% if problem_type == "binary" %}
+    <td class="num">{{ "%.0f"|format(g.actual_positive_rate * 100) }}%</td>
+    <td class="num">{{ "%.0f"|format(g.predicted_positive_rate * 100) }}%</td>
+    <td class="num">{% if g.recall is not none %}{{ "%.0f"|format(g.recall * 100) }}%{% else %}-{% endif %}</td>
+    {% endif %}
+  {% endif %}
+  <td>{% if g.too_small %}too small to judge{% endif %}</td></tr>
+  {% endfor %}
+</table>
+{% endfor %}
+{% endif %}
+
+<!-- 8. Data and steps -->
+<h2>{% if fairness %}8{% else %}7{% endif %}. The data and the steps</h2>
+<ul>
+  <li>{{ steps.rows_loaded }} rows loaded; {{ steps.rows_cleaned }} kept after cleaning
+      (rows without a value for the target and exact copies are removed).</li>
+  <li>{{ steps.rows_train }} training rows and {{ steps.rows_test }} test rows ({{ steps.split }} split{% if steps.split_column %} on ‘{{ steps.split_column }}’{% endif %}).
+      The test rows were locked away before any analysis.</li>
+  <li>Cross-validation: {{ steps.n_folds }} folds ({{ steps.fold_kind }}), the same for every method.</li>
+  <li>Tuning: at most {{ steps.trials }} trials per method; time limit for the whole run: {{ "%.0f"|format(steps.minutes) }} minutes.</li>
+  <li>Random seed: {{ steps.seed }} (the same seed gives the same result).</li>
+  {% if steps.kept %}<li>Kept by your choice, although they looked suspicious: {{ steps.kept|join(", ") }}.</li>{% endif %}
+  {% if steps.dropped %}<li>Dropped by your choice: {{ steps.dropped|join(", ") }}.</li>{% endif %}
+</ul>
+{% for w in steps.warnings %}<p class="note">{{ w }}</p>{% endfor %}
+
+{% if steps.cleaning %}
+<h3>Cleaning changes</h3>
+<table>
+  <tr><th>Step</th><th>Column</th><th class="num">Values changed</th><th class="num">Rows removed</th><th>Note</th></tr>
+  {% for e in steps.cleaning %}
+  <tr><td>{{ e.action }}</td><td>{{ e.column or "-" }}</td><td class="num">{{ e.cells_changed }}</td><td class="num">{{ e.rows_removed }}</td><td>{{ e.note }}</td></tr>
+  {% endfor %}
+</table>
+{% endif %}
+
+<h3>Inputs the model uses</h3>
+<table>
+  <tr><th>Input</th><th>How it is prepared (learned again inside every fold)</th></tr>
+  {% for column, rule in steps.used.items() %}<tr><td>{{ column }}</td><td>{{ rule.note }}</td></tr>{% endfor %}
+</table>
+{% if steps.excluded %}
+<h3>Columns not used</h3>
+<table>
+  <tr><th>Column</th><th>Why</th></tr>
+  {% for column, why in steps.excluded.items() %}<tr><td>{{ column }}</td><td>{{ why }}</td></tr>{% endfor %}
+</table>
+{% endif %}
+
+<h2>Words used in this report</h2>
+<dl>
+{% for word, meaning in glossary %}<dt>{{ word }}</dt><dd>{{ meaning }}</dd>{% endfor %}
+</dl>
+
+<p class="muted">Package versions:
+{% for name, v in versions.items() %}{{ name }} {{ v }}{% if not loop.last %}, {% endif %}{% endfor %}.
+Every number in this report was computed by code from the saved run files.</p>
+</body>
+</html>

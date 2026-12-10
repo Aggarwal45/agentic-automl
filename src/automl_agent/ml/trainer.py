@@ -93,7 +93,9 @@ def train_one(
     metric: str,
     seed: int,
     n_classes: int,
+    params: dict | None = None,
 ) -> ModelResult:
+    """Train one model with the given settings (None: defaults) on every saved fold."""
     start = time.perf_counter()
     valid_scores: list[float] = []
     train_scores: list[float] = []
@@ -101,13 +103,10 @@ def train_one(
         warnings.simplefilter("always")
         try:
             for fold in folds:
-                model = make_model(name, problem_type, seed)
-                scale = name == "linear"  # only linear models need scaled inputs
-                pipeline = build_pipeline(
-                    recipe, plan, model, problem_type=problem_type, scale=scale, seed=seed
-                )
                 X_fit, y_fit = X.loc[fold.train], y.loc[fold.train]
-                pipeline.fit(X_fit, y_fit, **_fit_params(plan, y_fit))
+                pipeline = fit_pipeline(
+                    name, params, X_fit, y_fit, recipe, plan, problem_type, seed
+                )
                 X_valid, y_valid = X.loc[fold.valid], y.loc[fold.valid]
                 valid_scores.append(_score(pipeline, X_valid, y_valid, metric, n_classes))
                 train_scores.append(_score(pipeline, X_fit, y_fit, metric, n_classes))
@@ -132,11 +131,66 @@ def train_one(
     )
 
 
-def _fit_params(plan: PipelinePlan, y_fit: pd.Series) -> dict:
-    """Class weights, computed from this fold's training rows only."""
+def fit_pipeline(
+    name: str,
+    params: dict | None,
+    X: pd.DataFrame,
+    y: pd.Series,
+    recipe: Recipe,
+    plan: PipelinePlan,
+    problem_type: ProblemType,
+    seed: int,
+):
+    """Build a fresh pipeline for one model and fit it on exactly these rows."""
+    model = make_model(name, problem_type, seed, params)
+    scale = name == "linear"  # only linear models need scaled inputs
+    pipeline = build_pipeline(
+        recipe, plan, model, problem_type=problem_type, scale=scale, seed=seed
+    )
+    pipeline.fit(X, y, **fit_params(plan, y))
+    return pipeline
+
+
+def fit_params(plan: PipelinePlan, y_fit: pd.Series) -> dict:
+    """Class weights, computed from the rows being fitted only."""
     if plan.imbalance != "class_weight":
         return {}
     return {"model__sample_weight": compute_sample_weight("balanced", y_fit)}
+
+
+def out_of_fold(
+    name: str,
+    params: dict | None,
+    X: pd.DataFrame,
+    y: pd.Series,
+    folds: list[Fold],
+    recipe: Recipe,
+    plan: PipelinePlan,
+    problem_type: ProblemType,
+    seed: int,
+) -> pd.DataFrame:
+    """Out-of-fold predictions: each training row is predicted by the fold model that
+    did NOT see it. Classification: one probability column per class code ("0", "1",
+    ...). Regression: one column "prediction". Index = row numbers.
+    """
+    parts = []
+    for fold in folds:
+        X_fit, y_fit = X.loc[fold.train], y.loc[fold.train]
+        pipeline = fit_pipeline(name, params, X_fit, y_fit, recipe, plan, problem_type, seed)
+        X_valid = X.loc[fold.valid]
+        parts.append(predict_frame(pipeline, X_valid, problem_type))
+    oof = pd.concat(parts)
+    # TimeSeriesSplit: the oldest rows are never in a validation part, so they are absent.
+    return oof.sort_index()
+
+
+def predict_frame(pipeline, X: pd.DataFrame, problem_type: ProblemType) -> pd.DataFrame:
+    """Probabilities per class code, or the predicted number for regression."""
+    if problem_type == "regression":
+        return pd.DataFrame({"prediction": pipeline.predict(X)}, index=X.index)
+    proba = pipeline.predict_proba(X)
+    columns = [str(code) for code in range(proba.shape[1])]
+    return pd.DataFrame(proba, index=X.index, columns=columns)
 
 
 def _score(pipeline, X: pd.DataFrame, y: pd.Series, metric: str, n_classes: int) -> float:

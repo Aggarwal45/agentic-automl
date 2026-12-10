@@ -188,3 +188,71 @@ def test_train_with_a_bad_plan_or_metric_gives_a_message_not_a_crash(tmp_path):
     assert result.exit_code == 1
     assert "does not fit a binary problem" in result.output
     assert "Traceback" not in result.output
+
+
+# ---------- run, predict, report ----------
+
+
+def test_run_then_predict_then_report(tmp_path, monkeypatch):
+    monkeypatch.setenv("COLUMNS", "300")
+    frame = churn_frame(n=240, labels=("yes", "no"))
+    csv = write_csv(tmp_path / "churn.csv", frame)
+    plan = write_plan(tmp_path / "plan.json", models=["linear", "lightgbm"])
+    out = tmp_path / "out"
+    args = ["run", csv, "--target", "y", "--plan", plan, "--trials", "2", "--out", str(out)]
+    result = run(*args, "--sensitive", "city")
+    assert result.exit_code == 0, result.output
+    for text in ["Tuning on the same CV folds", "Winner:", "Test ROC AUC:", "Report:"]:
+        assert text in result.output
+    assert "The test set was opened once" in result.output
+    run_dir = next((out / "runs").iterdir())
+    opened = (run_dir / "locked" / "opened.json").read_text(encoding="utf-8")
+
+    new = tmp_path / "new.csv"
+    frame.drop(columns="y").head(25).to_csv(new, index=False)
+    result = run("predict", str(run_dir), str(new))
+    assert result.exit_code == 0, result.output
+    assert "25 rows predicted, in the same order as new.csv" in result.output
+    saved = pd.read_csv(tmp_path / "new_predictions.csv", dtype=str)
+    assert len(saved) == 25
+    assert set(saved["prediction"]) <= {"yes", "no"}
+    assert list(saved.columns) == ["x", "city", "prediction", "probability_no", "probability_yes"]
+
+    result = run("report", str(run_dir))
+    assert result.exit_code == 0, result.output
+    assert "The test set was not opened again" in result.output
+    assert (run_dir / "locked" / "opened.json").read_text(encoding="utf-8") == opened
+
+
+def test_run_stops_and_prints_the_run_command_for_the_positive_class(tmp_path, monkeypatch):
+    monkeypatch.setenv("COLUMNS", "300")
+    csv = write_csv(tmp_path / "churn.csv", churn_frame())
+    out = str(tmp_path / "out")
+    result = run("run", csv, "--target", "y", "--trials", "5", "--sensitive", "city", "--out", out)
+    assert result.exit_code == 2
+    expected = (
+        f"uv run automl run {csv} --target y --sensitive city --trials 5 --out {out} "
+        "--positive-label left"
+    )
+    assert expected in result.output
+
+
+def test_predict_with_a_missing_column_gives_a_message_not_a_crash(tmp_path, monkeypatch):
+    monkeypatch.setenv("COLUMNS", "300")
+    frame = churn_frame(labels=("yes", "no"))
+    csv = write_csv(tmp_path / "churn.csv", frame)
+    plan = write_plan(tmp_path / "plan.json")
+    out = tmp_path / "out"
+    result = run("run", csv, "--target", "y", "--plan", plan, "--trials", "1", "--out", str(out))
+    assert result.exit_code == 0, result.output
+    new = write_csv(tmp_path / "new.csv", frame[["x"]].assign(note="a"))
+    result = run("predict", str(next((out / "runs").iterdir())), new)
+    assert result.exit_code == 1
+    assert "missing 1 column(s) that the model needs: city" in result.output
+    assert "Traceback" not in result.output
+
+
+def test_report_of_a_folder_without_a_test_gives_a_message(tmp_path):
+    result = run("report", str(tmp_path))
+    assert result.exit_code == 1
+    assert "has no test predictions" in result.output

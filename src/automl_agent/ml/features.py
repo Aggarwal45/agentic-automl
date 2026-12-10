@@ -79,6 +79,7 @@ class MakeFeatures(BaseEstimator, TransformerMixin):
         self.steps = steps
 
     def fit(self, X: pd.DataFrame, y=None):
+        self.columns_in_ = [str(c) for c in X.columns]
         self.group_means_: dict[str, tuple[pd.Series, float]] = {}
         for step in self.steps or []:
             if step.op == "group_mean":
@@ -101,6 +102,13 @@ class MakeFeatures(BaseEstimator, TransformerMixin):
                 data[step.name] = row_feature(data, step.op, step.inputs)
         return data
 
+    def get_feature_names_out(self, input_features=None) -> np.ndarray:
+        """The input columns, then the new ones (used to name SHAP values)."""
+        names = list(self.columns_in_)
+        for step in self.steps or []:
+            names += [n for n in output_names(step) if n not in names]
+        return np.asarray(names, dtype=object)
+
 
 # ---------- column helpers used by the pipeline ----------
 
@@ -114,6 +122,9 @@ class AsCategory(BaseEstimator, TransformerMixin):
     def transform(self, X) -> np.ndarray:
         frame = pd.DataFrame(X)
         return frame.astype(object).map(lambda v: np.nan if pd.isna(v) else label(v)).to_numpy()
+
+    def get_feature_names_out(self, input_features=None) -> np.ndarray:
+        return np.asarray(input_features, dtype=object)
 
 
 class TextToNumbers(BaseEstimator, TransformerMixin):
@@ -139,6 +150,17 @@ class TextToNumbers(BaseEstimator, TransformerMixin):
         if self.svd_ is not None:
             self.svd_.fit(words)
         return self
+
+    def get_feature_names_out(self, input_features=None) -> np.ndarray:
+        """'review (text part 1)', ...: the SVD parts have no meaning of their own."""
+        column = str(input_features[0]) if input_features is not None else "text"
+        if self.tfidf_ is None:
+            count = 1
+        elif self.svd_ is not None:
+            count = self.svd_.n_components
+        else:
+            count = len(self.tfidf_.vocabulary_)
+        return np.asarray([f"{column} (text part {i + 1})" for i in range(count)], dtype=object)
 
     def transform(self, X) -> np.ndarray:
         text = _as_text(X)

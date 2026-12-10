@@ -2,7 +2,8 @@
 
 The test set is used once per run, after the winner is chosen (section 4, rule 1).
 The single use is recorded in a file next to the test set, so it is still known
-after the program restarts. Phase 4 adds the final test here.
+after the program restarts. Only ml/final_test.py calls it, after the winner, its
+settings and its threshold are saved.
 """
 
 import hashlib

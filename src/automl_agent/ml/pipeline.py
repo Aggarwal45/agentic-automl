@@ -222,13 +222,21 @@ def _category_branch(impute: str, encode: str, problem_type: ProblemType, seed: 
         imputer = SimpleImputer(strategy="constant", fill_value=MISSING_LABEL)
     if encode == "onehot":
         encoder = OneHotEncoder(
-            handle_unknown="infrequent_if_exist", min_frequency=0.01, sparse_output=False
+            handle_unknown="infrequent_if_exist",
+            min_frequency=0.01,
+            sparse_output=False,
+            feature_name_combiner=onehot_name,
         )
     elif encode == "ordinal":
         encoder = OrdinalEncoder(handle_unknown="use_encoded_value", unknown_value=-1)
     else:
         encoder = _target_encoder(problem_type, seed)
     return Pipeline([("as_text", AsCategory()), ("impute", imputer), ("encode", encoder)])
+
+
+def onehot_name(column: str, category) -> str:
+    """Readable one-hot names: 'Contract = Month-to-month' (used to name SHAP values)."""
+    return f"{column} = {category}"
 
 
 def _target_encoder(problem_type: ProblemType, seed: int) -> TargetEncoder:

@@ -60,3 +60,44 @@ model and the linear model are always trained as baselines.
 - Other options: `--metric`, `--max-minutes` (default `RUN_MAX_MINUTES`), and `--problem-type`,
   `--split`, `--split-column`, `--seed` and `--out` as in `explore`. Results are saved in the run folder, in `training/results.json`.
 - The test set is not opened in this step.
+
+Do everything in one command: train, tune, test once, save the model and write a report:
+
+```text
+uv run automl run data/telco.csv --target Churn
+uv run automl run data/titanic.csv --target Survived --sensitive Sex --trials 30 --max-minutes 20
+```
+
+- The best 2 models by CV score (never the dummy) are tuned with Optuna on the same saved folds,
+  at most `--trials` trials each (default 30) or until 85% of the time limit. Trial 1 is the
+  default setting, so tuning never looks worse than not tuning.
+- The winner is chosen by CV score. If the top two are practically equal (the rule in section 6.4
+  of `PROJECT_PLAN.md`), the faster one wins and the report says so.
+- Binary problems with the metric F1 or accuracy get a decision threshold, searched on
+  out-of-fold predictions of the training rows. Other metrics keep 0.5.
+- The winner is fitted on all training rows and saved (`model.joblib`, `winner.json` with its
+  settings, threshold and SHA-256) BEFORE the test set is opened, once. The test predictions are
+  saved at once in `test/predictions.parquet`.
+- The report (`report.html`) is one file for people without ML knowledge: test score with a 95%
+  range, the confusion matrix in words, why the winner won, SHAP importance, groups with the
+  most mistakes, training/CV/test scores side by side, and a fairness check per `--sensitive`
+  column. Other options are the same as for `train`.
+
+Build the report again from the saved files (for example after a chart failed). This never
+opens the test set again:
+
+```text
+uv run automl report artifacts/runs/<run_folder>
+```
+
+Predict new rows with a saved run. Every row gets a prediction, in the original order, with the
+original labels (such as Yes and No) and one probability column per class:
+
+```text
+uv run automl predict artifacts/runs/<run_folder> data/test.csv
+uv run automl predict artifacts/runs/<run_folder> new.csv --out predictions.csv
+```
+
+New data is cleaned with the saved cleaning plan. A missing column gives a clear error; extra
+columns and the target column are ignored. The model file is only loaded if its SHA-256 matches
+the one saved with it.
