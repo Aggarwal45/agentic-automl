@@ -1,0 +1,51 @@
+[project]
+name = "agentic-automl"
+version = "0.1.0"
+description = "An LLM agent that turns a CSV and a plain-English goal into a tested, explained ML model."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "catboost",
+    "imbalanced-learn",
+    "jinja2",
+    "joblib",
+    "lightgbm",
+    "matplotlib",
+    "openai",
+    "optuna",
+    "pandas",
+    "pyarrow",
+    "pydantic",
+    "pydantic-settings",
+    "scikit-learn>=1.9",
+    "shap",
+    "typer",
+    "xgboost",
+]
+
+[project.scripts]
+automl = "automl_agent.cli:app"
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "ruff",
+]
+
+[build-system]
+requires = ["uv_build>=0.10,<0.11"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "automl_agent"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/F: errors, I: import order, UP: modern Python, B: common bugs
+select = ["E", "F", "I", "UP", "B"]
