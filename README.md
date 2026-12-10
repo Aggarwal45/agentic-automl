@@ -16,3 +16,9 @@ uv sync
 uv run automl version
 uv run pytest -q
 ```
+
+Describe a CSV file and see what the default cleaning would change:
+
+```text
+uv run automl profile tests/data/messy.csv
+```

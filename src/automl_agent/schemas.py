@@ -1,0 +1,158 @@
+"""Pydantic contracts between the LLM and our code (section 6 of PROJECT_PLAN.md).
+
+Phase 1 adds the cleaning contract. The pipeline contracts are added in Phase 3.
+Plans use lists of objects instead of free-form dictionaries, because LLMs follow
+that shape more reliably.
+"""
+
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+# pandas' default list of missing-value markers, plus "?" (used in the Adult dataset).
+# Empty and whitespace-only cells are always treated as missing as well.
+DEFAULT_MISSING_VALUES: list[str] = [
+    "",
+    "?",
+    "#N/A",
+    "#N/A N/A",
+    "#NA",
+    "-1.#IND",
+    "-1.#QNAN",
+    "-NaN",
+    "-nan",
+    "1.#IND",
+    "1.#QNAN",
+    "<NA>",
+    "N/A",
+    "NA",
+    "NULL",
+    "NaN",
+    "None",
+    "n/a",
+    "nan",
+    "null",
+]
+
+Currency = Literal["$", "€", "₹", "£"]
+CURRENCY_SYMBOLS: tuple[str, ...] = ("$", "€", "₹", "£")
+
+# A date format may only use these strptime codes and separators.
+DATE_FORMAT_PATTERN = r"^(%[YymdbBHMS]|[ /.,:T-])+$"
+
+
+class Strict(BaseModel):
+    """Reject any field that we did not define."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class NumberFormat(Strict):
+    """How a column writes its numbers, for example "₹1,20,000" or "3,14"."""
+
+    decimal: Literal[".", ","] = "."
+    thousands: Literal["", ",", "."] = ""
+    currency: Currency | None = None
+    percent: bool = False  # "50%" is read as 0.5
+
+    @model_validator(mode="after")
+    def check_separators(self) -> "NumberFormat":
+        if self.thousands == self.decimal:
+            raise ValueError("thousands and decimal separators must differ")
+        return self
+
+
+class ParseNumber(Strict):
+    action: Literal["parse_number"]
+    column: str
+    number_format: NumberFormat = NumberFormat()
+    reason: str = Field(default="", max_length=200)
+
+
+class ParseDate(Strict):
+    action: Literal["parse_date"]
+    column: str
+    # Tried in order for every value, for example ["%Y-%m-%d", "%d/%m/%Y"]
+    formats: list[Annotated[str, Field(pattern=DATE_FORMAT_PATTERN)]] = Field(
+        min_length=1, max_length=10
+    )
+    reason: str = Field(default="", max_length=200)
+
+
+class ValueMapping(Strict):
+    source: str = Field(min_length=1, max_length=100)
+    target: str = Field(min_length=1, max_length=100)
+
+
+class MapValues(Strict):
+    action: Literal["map_values"]
+    column: str
+    mapping: list[ValueMapping] = Field(min_length=1, max_length=200)
+    ignore_case: bool = True
+    reason: str = Field(default="", max_length=200)
+
+    @model_validator(mode="after")
+    def check_unique_sources(self) -> "MapValues":
+        sources = [m.source.casefold() if self.ignore_case else m.source for m in self.mapping]
+        if len(sources) != len(set(sources)):
+            raise ValueError(f"map_values on '{self.column}': a source value appears twice")
+        return self
+
+
+class SetMissingOutsideRange(Strict):
+    action: Literal["set_missing_outside_range"]
+    column: str
+    minimum: float | None = None
+    maximum: float | None = None
+    reason: str = Field(default="", max_length=200)
+
+    @model_validator(mode="after")
+    def check_range(self) -> "SetMissingOutsideRange":
+        if self.minimum is None and self.maximum is None:
+            raise ValueError("set_missing_outside_range needs a minimum, a maximum or both")
+        if self.minimum is not None and self.maximum is not None and self.minimum > self.maximum:
+            raise ValueError("minimum must not be larger than maximum")
+        return self
+
+
+class TreatAsMissing(Strict):
+    action: Literal["treat_as_missing"]
+    column: str
+    values: list[str] = Field(min_length=1, max_length=50)
+    reason: str = Field(default="", max_length=200)
+
+
+CleaningStep = Annotated[
+    ParseNumber | ParseDate | MapValues | SetMissingOutsideRange | TreatAsMissing,
+    Field(discriminator="action"),
+]
+
+TEXT_STEPS = {"map_values", "treat_as_missing"}
+CONVERT_STEPS = {"parse_number", "parse_date"}
+
+
+class CleaningPlan(Strict):
+    """Every cleaning decision, saved with the model so new data is cleaned the same way."""
+
+    strip_whitespace: bool = True
+    missing_values: list[str] = Field(
+        default_factory=lambda: list(DEFAULT_MISSING_VALUES), max_length=50
+    )
+    steps: list[CleaningStep] = Field(default=[], max_length=200)
+
+    @model_validator(mode="after")
+    def check_step_order(self) -> "CleaningPlan":
+        converted: dict[str, str] = {}
+        for step in self.steps:
+            done = converted.get(step.column)
+            if step.action in CONVERT_STEPS and done:
+                raise ValueError(f"column '{step.column}' is converted twice")
+            if step.action in TEXT_STEPS and done:
+                raise ValueError(f"{step.action} on '{step.column}' must come before {done}")
+            if step.action == "set_missing_outside_range" and done != "parse_number":
+                raise ValueError(
+                    f"set_missing_outside_range on '{step.column}' needs an earlier parse_number"
+                )
+            if step.action in CONVERT_STEPS:
+                converted[step.column] = step.action
+        return self

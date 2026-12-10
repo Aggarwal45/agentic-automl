@@ -17,6 +17,7 @@ dependencies = [
     "pyarrow",
     "pydantic",
     "pydantic-settings",
+    "rich>=15.0.0",
     "scikit-learn>=1.9",
     "shap",
     "typer",
@@ -41,6 +42,8 @@ module-name = "automl_agent"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Temporary test files go to a folder inside the project (ignored by Git).
+addopts = "--basetemp=.pytest_tmp"
 
 [tool.ruff]
 line-length = 100
