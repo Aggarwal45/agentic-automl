@@ -1,5 +1,7 @@
 """Settings tests. They never read the real .env file (_env_file=None)."""
 
+from pathlib import Path
+
 import pytest
 
 from automl_agent.config import Settings
@@ -45,3 +47,58 @@ def test_api_key_is_never_printed():
 def test_unknown_provider_is_rejected():
     with pytest.raises(ValueError):
         Settings(_env_file=None, llm_provider="paid-service")
+
+
+# ---------- Phase 6 ----------
+
+ENV_EXAMPLE = Path(__file__).parent.parent / ".env.example"
+
+
+def example_values() -> dict[str, str]:
+    """NAME=value lines of .env.example (the example file only, never .env)."""
+    values = {}
+    for line in ENV_EXAMPLE.read_text(encoding="utf-8").splitlines():
+        if line.strip() and not line.startswith("#"):
+            name, _, value = line.partition("=")
+            values[name.strip()] = value.strip()
+    return values
+
+
+def test_env_example_lists_every_setting():
+    assert set(example_values()) == {name.upper() for name in Settings.model_fields}
+
+
+def test_env_example_has_empty_keys_and_the_second_groq_model():
+    values = example_values()
+    assert values["GEMINI_API_KEY"] == "" and values["GROQ_API_KEY"] == ""
+    assert "GROQ_MODEL_2" in values
+
+
+def test_env_example_values_are_valid_settings(monkeypatch):
+    for name, value in example_values().items():
+        if value:
+            monkeypatch.setenv(name, value)
+    settings = Settings(_env_file=None)
+    assert settings.llm_tokens_per_minute == 7500
+    assert settings.llm_cache is False
+
+
+def test_new_llm_limits_have_safe_defaults():
+    settings = Settings(_env_file=None)
+    assert settings.llm_tokens_per_minute <= 8000  # Groq free plan
+    assert settings.llm_requests_per_minute <= 10  # Groq from 14 December 2026
+    assert settings.llm_max_tokens_per_run > 0
+    assert settings.llm_cache is False  # the cache is for development only
+    assert settings.llm_reasoning_effort == "low"
+
+
+def test_one_call_must_fit_in_the_tokens_per_minute():
+    with pytest.raises(ValueError, match="LLM_TOKENS_PER_MINUTE"):
+        Settings(_env_file=None, llm_tokens_per_minute=6000)
+
+
+def test_the_provider_timeout_is_short_so_the_fallback_starts_soon(monkeypatch):
+    assert Settings(_env_file=None).llm_timeout_seconds == 20
+    assert example_values()["LLM_TIMEOUT_SECONDS"] == "20"
+    monkeypatch.setenv("LLM_TIMEOUT_SECONDS", "45")
+    assert Settings(_env_file=None).llm_timeout_seconds == 45

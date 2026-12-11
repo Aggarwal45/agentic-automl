@@ -1,0 +1,26 @@
+version: 1
+Task: write the pipeline plan. Our code fits every step inside each CV fold.
+$task
+
+Options (leave a list empty when the automatic settings are fine):
+- drop: columns that do not help. Never list the target.
+- impute: median or mean for numbers, most_frequent or missing_label for categories;
+  add_flag adds a "was missing" column.
+- encode: onehot (few values), target (many values), ordinal, or tfidf (free text).
+- new_features: ratio, difference, sum, product (two number columns), log1p (one
+  number column), date_parts (one date column), text_length (one text column),
+  group_mean (inputs: [group column, number column]). Names use letters, digits and _.
+- selection: none, correlation or importance.
+- imbalance (classification only): none, class_weight, oversample or smote.
+- target_transform (regression only): none, or log1p for a skewed target without
+  negative values.
+- models: one or more of linear, random_forest, xgboost, lightgbm, catboost.
+  If unsure, use all five.
+Never use a column marked "never use" in impute, encode or new_features.
+Keep the plan simple. rationale: a few short sentences.
+
+<goal>$goal</goal>
+<dataset>
+$dataset
+</dataset>
+<schema>$schema</schema>

@@ -1,0 +1,24 @@
+version: 1
+Task: work out what the user wants to predict from this table.
+
+- supported: false if the goal is not to predict one column of this table, for example
+  grouping customers into segments (clustering), forecasting without a target column,
+  images, sound or writing text. Then explain why in reason; the other fields may be null.
+- target: the column to predict, copied exactly from the profile.
+- problem_type: "binary" (exactly 2 classes), "multiclass" (3 or more classes) or
+  "regression" (a number).
+- metric: binary: roc_auc, or average_precision when the class to find is rare, f1,
+  accuracy, log_loss. multiclass: f1_macro, accuracy, log_loss. regression: rmse, mae,
+  rmsle (only without negative values), r2.
+- positive_label: binary only: the class the user wants to find (for example the
+  customers who leave), copied exactly from the samples. Otherwise null.
+- split: "stratified" for classes or "random" for numbers. "group" with split_column
+  when rows of one entity (for example one customer) must stay together. "time" with a
+  date split_column when the goal is to predict the future. Otherwise split_column is null.
+- confidence: from 0 to 1. reason: one or two short sentences.
+
+<goal>$goal</goal>
+<dataset>
+$dataset
+</dataset>
+<schema>$schema</schema>

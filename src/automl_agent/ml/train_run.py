@@ -8,13 +8,18 @@ The test set is never opened here: this module does not import ml/evaluator.py.
 """
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import pandas as pd
 from pydantic import ValidationError
 
-from automl_agent.agent.validator import check_plan_against_data, validate_plan
+from automl_agent.agent.validator import (
+    check_plan_against_data,
+    check_plan_against_rows,
+    validate_plan,
+)
 from automl_agent.data.explore import ExploreResult, explore_file
 from automl_agent.data.splitter import load_folds, load_train
 from automl_agent.ml.budget import TimeBudget
@@ -23,7 +28,7 @@ from automl_agent.ml.models import ALL_MODELS
 from automl_agent.ml.pipeline import PipelineError, Recipe, column_kind, resolve_columns
 from automl_agent.ml.target import PositiveLabelNeeded, TargetError, TargetMapping, encode_target
 from automl_agent.ml.trainer import ModelResult, train_models
-from automl_agent.schemas import PipelinePlan, ProblemType, SplitType, TaskSpec
+from automl_agent.schemas import CleaningPlan, PipelinePlan, ProblemType, SplitType, TaskSpec
 
 DEFAULT_PLAN = PipelinePlan(
     models=list(ALL_MODELS),
@@ -51,6 +56,21 @@ class DecisionsNeeded(TrainError):
 
 
 @dataclass
+class PlanContext:
+    """What a plan maker (Phase 6: the LLM planner) may look at. Training rows only."""
+
+    run_dir: Path
+    train: pd.DataFrame  # the training rows; the test set stays locked
+    task: TaskSpec
+    kinds: dict[str, str]  # column -> number, date, text or category
+    forbidden: dict[str, str]  # column -> why a model must never use it
+    kept: list[str]  # leak suspects the user chose to keep
+
+
+PlanMaker = Callable[[PlanContext], PipelinePlan]
+
+
+@dataclass
 class TrainResult:
     run_dir: Path
     explore: ExploreResult
@@ -66,17 +86,26 @@ class TrainResult:
 
 def load_plan(path: str | Path) -> PipelinePlan:
     """Read a plan file. A wrong shape gives one clear line per problem."""
+    return _load_json(path, PipelinePlan, "plan")
+
+
+def load_cleaning_plan(path: str | Path) -> CleaningPlan:
+    """Read a cleaning plan file, for example cleaning_plan.json of an earlier run."""
+    return _load_json(path, CleaningPlan, "cleaning plan")
+
+
+def _load_json(path: str | Path, model, what: str):
     try:
         text = Path(path).read_text(encoding="utf-8")
     except OSError as error:
-        raise TrainError(f"The plan file cannot be read: {error}") from None
+        raise TrainError(f"The {what} file cannot be read: {error}") from None
     try:
-        return PipelinePlan.model_validate_json(text)
+        return model.model_validate_json(text)
     except ValidationError as error:
         lines = [
             f"{'.'.join(str(p) for p in e['loc']) or 'plan'}: {e['msg']}" for e in error.errors()
         ]
-        raise TrainError("The plan file is not valid:\n- " + "\n- ".join(lines)) from None
+        raise TrainError(f"The {what} file is not valid:\n- " + "\n- ".join(lines)) from None
 
 
 def train_file(
@@ -98,6 +127,11 @@ def train_file(
     auto_drop_asked: bool = False,
     artifacts_dir: str | Path = "artifacts",
     budget: TimeBudget | None = None,
+    cleaning_plan: CleaningPlan | None = None,
+    plan_maker: PlanMaker | None = None,
+    run_id: str | None = None,
+    task_reason: str = "Set by the user on the command line.",
+    task_confidence: float = 1.0,
 ) -> TrainResult:
     """Run Phase 2 and Phase 3 on one CSV file. Saves everything in a new run folder.
 
@@ -105,6 +139,8 @@ def train_file(
     marked "ask" is dropped without asking, and this is logged in leak_decisions.json.
     budget: the time of a whole run (ml/run.py). Its clock starts after loading,
     cleaning and the split, like AutoGluon's limit.
+    plan_maker (Phase 6): makes the plan from the training rows, after the leak
+    decisions, just before training. It is not called when `plan` is given.
     """
     budget = budget or TimeBudget(time_limit_seconds)
     both = sorted(set(keep) & set(drop))
@@ -122,6 +158,8 @@ def train_file(
         split_column=split_column,
         artifacts_dir=artifacts_dir,
         after_split=budget.restart,
+        cleaning_plan=cleaning_plan,
+        run_id=run_id,
     )
     run_dir, config = explored.run_dir, explored.config
     # Read back exactly what Phase 2 saved: the training rows and the folds.
@@ -140,7 +178,6 @@ def train_file(
     for column in drop:
         forbidden[column] = f"{who} ({'; '.join(asked[column])})"
 
-    plan = plan or DEFAULT_PLAN
     metric = metric or default_metric(config.problem_type, y)
     try:
         check_metric(metric, config.problem_type, train[target])
@@ -154,10 +191,13 @@ def train_file(
         metric=metric,
         split=config.split,
         split_column=config.split_column,
-        confidence=1.0,
-        reason="Set by the user on the command line.",
+        confidence=task_confidence,
+        reason=task_reason,
     )
     kinds = {c: column_kind(train[c], profile_kinds.get(c)) for c in train.columns if c != target}
+    if plan is None and plan_maker is not None:
+        plan = plan_maker(PlanContext(run_dir, train, task, kinds, dict(forbidden), sorted(keep)))
+    plan = plan or DEFAULT_PLAN
     _check_plan(plan, task, train, kinds, forbidden)
     try:
         recipe = resolve_columns(plan, train, target, profile_kinds, forbidden)
@@ -236,6 +276,23 @@ def _encode(y: pd.Series, problem_type: ProblemType, positive_label: str | None)
     return codes, mapping, None
 
 
+def plan_problems(
+    plan: PipelinePlan,
+    task: TaskSpec,
+    train: pd.DataFrame,
+    kinds: dict[str, str],
+    forbidden: dict[str, str],
+) -> list[str]:
+    """Every problem of a plan for these training rows. Empty: the plan can be trained."""
+    errors = validate_plan(plan, task, set(map(str, train.columns)))
+    errors += check_plan_against_data(plan, kinds, forbidden)
+    errors += check_plan_against_rows(plan, train, task.target)
+    regression = task.problem_type == "regression"  # classification: validate_plan says why
+    if plan.target_transform == "log1p" and regression and (train[task.target] < 0).any():
+        errors.append("target_transform: log1p needs a target without negative values")
+    return errors
+
+
 def _check_plan(
     plan: PipelinePlan,
     task: TaskSpec,
@@ -243,11 +300,7 @@ def _check_plan(
     kinds: dict[str, str],
     forbidden: dict[str, str],
 ) -> None:
-    errors = validate_plan(plan, task, set(map(str, train.columns)))
-    errors += check_plan_against_data(plan, kinds, forbidden)
-    regression = task.problem_type == "regression"  # classification: validate_plan says why
-    if plan.target_transform == "log1p" and regression and (train[task.target] < 0).any():
-        errors.append("target_transform: log1p needs a target without negative values")
+    errors = plan_problems(plan, task, train, kinds, forbidden)
     if errors:
         raise TrainError("The plan has problems:\n- " + "\n- ".join(errors))
 

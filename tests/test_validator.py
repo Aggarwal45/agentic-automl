@@ -93,3 +93,63 @@ def test_operations_need_the_right_column_kinds():
     assert any(e.startswith("new_features 'r': ratio needs number") for e in errors)
     assert any(e.startswith("new_features 'd': date_parts needs date") for e in errors)
     assert any(e.startswith("new_features 'g': group_mean needs number") for e in errors)
+
+
+# ---------- Phase 6: checks that need the training rows ----------
+
+
+def rows(n_values: int, missing_share: float = 0.0, n: int = 200):
+    import numpy as np
+    import pandas as pd
+
+    values = pd.Series([f"v{i % n_values}" for i in range(n)], dtype="object")
+    values[: int(missing_share * n)] = np.nan
+    return pd.DataFrame({"ticket": values, "a": range(n), "y": [0, 1] * (n // 2)})
+
+
+def test_onehot_is_allowed_up_to_50_values():
+    from automl_agent.agent.validator import ONEHOT_LIMIT, check_plan_against_rows
+
+    onehot = plan(encode=[{"column": "ticket", "method": "onehot"}])
+    assert ONEHOT_LIMIT == 50
+    assert check_plan_against_rows(onehot, rows(50), "y") == []
+    errors = check_plan_against_rows(onehot, rows(51), "y")
+    assert errors == [
+        "encode: onehot on 'ticket' is not allowed: it has 51 different values in the training "
+        "rows (onehot is allowed up to 50). Use target encoding or drop the column"
+    ]
+
+
+def test_target_encoding_of_many_values_is_fine():
+    from automl_agent.agent.validator import check_plan_against_rows
+
+    target = plan(encode=[{"column": "ticket", "method": "target"}])
+    assert check_plan_against_rows(target, rows(500, n=1000), "y") == []
+
+
+def test_a_mostly_missing_column_needs_an_impute_rule_or_a_drop():
+    from automl_agent.agent.validator import check_plan_against_rows
+
+    data = rows(5, missing_share=0.78)
+    used = plan(encode=[{"column": "ticket", "method": "onehot"}])
+    errors = check_plan_against_rows(used, data, "y")
+    assert errors == [
+        "encode: 'ticket' is 78% missing in the training rows (more than 60%); add an impute "
+        "rule for it (for example missing_label) or drop it"
+    ]
+    imputed = PipelinePlan.model_validate(
+        used.model_dump() | {"impute": [{"column": "ticket", "strategy": "missing_label"}]}
+    )
+    assert check_plan_against_rows(imputed, data, "y") == []
+    dropped = PipelinePlan.model_validate(
+        used.model_dump() | {"drop": [{"column": "ticket", "reason": "mostly missing"}]}
+    )
+    assert check_plan_against_rows(dropped, data, "y") == []
+
+
+def test_a_plan_that_leaves_a_sparse_column_alone_is_still_valid():
+    """The default plan has no rules: the pipeline drops such a column by itself."""
+    from automl_agent.agent.validator import check_plan_against_rows
+    from automl_agent.ml.train_run import DEFAULT_PLAN
+
+    assert check_plan_against_rows(DEFAULT_PLAN, rows(200, missing_share=0.9), "y") == []

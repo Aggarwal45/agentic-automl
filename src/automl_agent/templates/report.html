@@ -262,6 +262,17 @@ groups of the test rows. Small groups give unreliable numbers.</p>
 </ul>
 {% for w in steps.warnings %}<p class="note">{{ w }}</p>{% endfor %}
 
+{% if planning %}
+<h3>How the plan was made</h3>
+<p>Your goal: “{{ planning.goal }}”. The LLM only chose settings. Every number in this report was computed by code.</p>
+<table>
+  <tr><th>Decision</th><th>Made by</th><th class="num">LLM answers</th><th>Problems on the way</th></tr>
+  {% for r in planning.rows %}
+  <tr><td>{{ r.step }}</td><td>{{ r.who }}</td><td class="num">{{ r.attempts }}</td><td>{% for p in r.problems %}<div class="note">{{ p }}</div>{% endfor %}</td></tr>
+  {% endfor %}
+</table>
+{% endif %}
+
 {% if steps.cleaning %}
 <h3>Cleaning changes</h3>
 <table>

@@ -5,13 +5,15 @@ API keys are SecretStr, so printing the settings shows ********** instead of the
 """
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 Provider = Literal["gemini", "groq", "ollama", "none"]
 AppMode = Literal["local", "demo"]
+ReasoningEffort = Literal["off", "minimal", "low", "medium", "high"]
 
 
 class Settings(BaseSettings):
@@ -44,6 +46,18 @@ class Settings(BaseSettings):
     llm_max_calls_per_run: int = Field(default=15, ge=0)
     llm_max_input_tokens: int = Field(default=5000, ge=100)
     llm_max_output_tokens: int = Field(default=2000, ge=100)
+    llm_tokens_per_minute: int = Field(default=7500, ge=200)
+    llm_max_tokens_per_run: int = Field(default=60_000, ge=0)
+    llm_max_wait_seconds: float = Field(default=60, ge=0)  # longer 429 waits: use the fallback
+    # Seconds to wait for one answer. Short, so the fallback starts soon if a provider hangs.
+    llm_timeout_seconds: float = Field(default=20, gt=0)
+    # Sent to reasoning models so their thinking fits in the output limit. "off": not sent.
+    llm_reasoning_effort: ReasoningEffort = "low"
+    # Saved answers, for development only. Never used by the benchmark or check-llm.
+    llm_cache: bool = False
+    llm_cache_dir: Path = Path("artifacts/llm_cache")
+    # SQLite file with the llm_calls table
+    database_path: Path = Path("artifacts/automl.db")
 
     run_max_minutes: int = Field(default=20, ge=1)
     max_upload_mb: int = Field(default=200, ge=1)
@@ -51,6 +65,16 @@ class Settings(BaseSettings):
     random_seed: int = 42
 
     app_mode: AppMode = "local"
+
+    @model_validator(mode="after")
+    def check_token_limits(self) -> "Settings":
+        """One call (input plus output) must fit in the tokens allowed per minute."""
+        if self.llm_max_input_tokens + self.llm_max_output_tokens > self.llm_tokens_per_minute:
+            raise ValueError(
+                "LLM_MAX_INPUT_TOKENS + LLM_MAX_OUTPUT_TOKENS must not be more than "
+                "LLM_TOKENS_PER_MINUTE, or one call could never be sent"
+            )
+        return self
 
 
 @lru_cache

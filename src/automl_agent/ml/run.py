@@ -80,6 +80,7 @@ def run_file(
     n_trials: int = DEFAULT_TRIALS,
     sensitive: list[str] | tuple[str, ...] = (),
     full_report: bool = True,
+    query: str | None = None,
     **train_options,
 ) -> RunResult:
     """Run everything on one CSV file. train_options go to train_file (plan, split, ...).
@@ -106,7 +107,7 @@ def run_file(
     run_dir, task = trained.run_dir, trained.task
     train, folds = load_train(run_dir), load_folds(run_dir)
     _check_sensitive(sensitive, train, target)
-    _save_start(trained, path, seed, time_limit_seconds, n_trials, list(sensitive))
+    _save_start(trained, path, seed, time_limit_seconds, n_trials, list(sensitive), query)
     _update_run(run_dir, seconds_before_clock=round(budget.before_start, 1))
 
     y = to_codes(train[target], trained.mapping)
@@ -177,10 +178,11 @@ def _profile_kinds(trained: TrainResult) -> dict[str, str]:
     return {c.name: c.kind for c in trained.explore.profile.columns}
 
 
-def _save_start(trained: TrainResult, path, seed, limit, n_trials, sensitive) -> None:
+def _save_start(trained: TrainResult, path, seed, limit, n_trials, sensitive, query=None) -> None:
     explored = trained.explore
     info = {
         "file": Path(path).name,
+        "query": query,
         "created_at": _now(),
         "stage": "tuning",
         "seed": seed,

@@ -1,0 +1,25 @@
+version: 1
+Task: write the cleaning plan for this table. The target column is $target.
+Cleaning uses fixed rules only. Anything learned from data, such as filling missing
+values with a median, happens later inside cross-validation.
+
+Allowed steps (field "action"):
+- parse_number: text that holds numbers; number_format gives decimal, thousands,
+  currency and percent.
+- parse_date: text that holds dates; formats such as "%Y-%m-%d" or "%d/%m/%Y".
+- map_values: merge spellings of one label, for example "yes", "Y" -> "Yes".
+- set_missing_outside_range: impossible values become missing. Only after a
+  parse_number step on the same column.
+- treat_as_missing: values that mean "missing", such as "unknown" or "-".
+Rules: map_values and treat_as_missing come before parse_number or parse_date of the
+same column. A column is converted at most once. Do not remove columns or rows.
+
+Our code made this default plan. Keep its steps unless one is clearly wrong, and add
+steps only for problems that the profile shows. Return the complete plan.
+<default_plan>$default_plan</default_plan>
+
+<goal>$goal</goal>
+<dataset>
+$dataset
+</dataset>
+<schema>$schema</schema>

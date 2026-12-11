@@ -19,7 +19,7 @@ from automl_agent.data.leakage import LeakageReport, check_leakage
 from automl_agent.data.loader import LoadedCsv, load_csv
 from automl_agent.data.profiler import DatasetProfile, profile_dataframe
 from automl_agent.data.splitter import SplitInfo, default_split, save_split
-from automl_agent.schemas import ProblemType, SplitConfig, SplitType
+from automl_agent.schemas import CleaningPlan, ProblemType, SplitConfig, SplitType
 
 MAX_CLASSES_FOR_NUMBERS = 10  # a numeric target with at most 10 whole values: classes
 
@@ -56,12 +56,18 @@ def explore_file(
     predict_file: str | Path | None = None,
     artifacts_dir: str | Path = "artifacts",
     after_split: Callable[[], None] | None = None,
+    cleaning_plan: CleaningPlan | None = None,
+    run_id: str | None = None,
 ) -> ExploreResult:
     """Run Phase 2 on one CSV file and save everything in a new run folder.
 
     after_split is called right after the split is saved (a run's clock starts there).
+    cleaning_plan: the plan to apply (Phase 6: from the LLM). Default: the rule-based plan.
+    run_id: the run folder name, when it was chosen earlier (Phase 6 logs LLM calls with it).
     """
-    loaded, profile, cleaned = load_and_clean(path, target, max_mb=max_mb, max_rows=max_rows)
+    loaded, profile, cleaned = load_and_clean(
+        path, target, max_mb=max_mb, max_rows=max_rows, cleaning_plan=cleaning_plan
+    )
     data = cleaned.data
     warnings = _duplicates_without_ids(data, profile, target)
 
@@ -69,7 +75,7 @@ def explore_file(
     problem_type = problem_type or guess_problem_type(data[target])
     config = _split_config(target, problem_type, split, split_column, seed)
 
-    run_dir = Path(artifacts_dir) / "runs" / new_run_id()
+    run_dir = Path(artifacts_dir) / "runs" / (run_id or new_run_id())
     result = save_split(run_dir, data, config)
     (run_dir / "cleaning_plan.json").write_text(
         cleaned.plan.model_dump_json(indent=2), encoding="utf-8"
@@ -117,11 +123,17 @@ def explore_file(
 
 
 def load_and_clean(
-    path: str | Path, target: str, *, max_mb: float, max_rows: int
+    path: str | Path,
+    target: str,
+    *,
+    max_mb: float,
+    max_rows: int,
+    cleaning_plan: CleaningPlan | None = None,
 ) -> tuple[LoadedCsv, DatasetProfile, CleaningResult]:
-    """Load, profile (all rows) and clean with the default plan. Learns nothing for a model.
+    """Load, profile (all rows) and clean. Learns nothing for a model.
 
-    The benchmark calls this too, so every tool gets exactly the same cleaned rows.
+    Without cleaning_plan the rule-based default plan is used. The benchmark calls this
+    without one, so every tool gets exactly the same cleaned rows.
     """
     loaded = load_csv(path, max_mb=max_mb, max_rows=max_rows)
     if target not in loaded.data.columns:
@@ -130,7 +142,8 @@ def load_and_clean(
     profile = profile_dataframe(
         loaded.data, encoding=loaded.encoding, separator=loaded.separator, notes=loaded.notes
     )
-    cleaned = clean(loaded.data, default_cleaning_plan(profile), mode="train", target=target)
+    plan = cleaning_plan or default_cleaning_plan(profile)
+    cleaned = clean(loaded.data, plan, mode="train", target=target)
     return loaded, profile, cleaned
 
 

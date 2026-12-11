@@ -1,17 +1,22 @@
 """Command line interface. Run it with: uv run automl --help"""
 
 import json
+import re
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated
 
 import pandas as pd
 import typer
+from pydantic import ValidationError
 from rich.console import Console
 from rich.table import Table
 from rich.text import Text
 
 from automl_agent import __version__
+from automl_agent.agent.planner import Decision, Planner, PlanningError
+from automl_agent.agent.providers import check_models, make_client, setup_problems
+from automl_agent.agent.validator import check_task_against_data
 from automl_agent.benchmark.cli import app as benchmark_app
 from automl_agent.config import get_settings
 from automl_agent.data.cleaner import (
@@ -21,7 +26,7 @@ from automl_agent.data.cleaner import (
     column_warnings,
     default_cleaning_plan,
 )
-from automl_agent.data.explore import ExploreError, ExploreResult, explore_file
+from automl_agent.data.explore import ExploreError, ExploreResult, explore_file, new_run_id
 from automl_agent.data.loader import LoadError, load_csv
 from automl_agent.data.profiler import ColumnProfile, DatasetProfile, profile_dataframe
 from automl_agent.data.splitter import SplitError
@@ -35,12 +40,14 @@ from automl_agent.ml.train_run import (
     DecisionsNeeded,
     TrainError,
     TrainResult,
+    load_cleaning_plan,
     load_plan,
     train_file,
 )
 from automl_agent.ml.trainer import ModelResult
 from automl_agent.ml.tuner import DEFAULT_TRIALS, TuningError
-from automl_agent.schemas import Metric
+from automl_agent.schemas import Metric, TaskSpec
+from automl_agent.services.db import read_calls
 
 app = typer.Typer(help="Agentic AutoML command line.", no_args_is_help=True)
 app.add_typer(benchmark_app, name="benchmark")
@@ -232,9 +239,23 @@ RUN_ERRORS = (
 @app.command()
 def run(
     file: Annotated[Path, typer.Argument(help="The CSV file to learn from")],
-    target: Annotated[str, typer.Option(help="The column to predict")],
+    target: Annotated[
+        str | None, typer.Option(help="The column to predict. Not needed with --query")
+    ] = None,
+    query: Annotated[
+        str | None,
+        typer.Option(help='Your goal in plain words, for example "predict who will cancel"'),
+    ] = None,
+    yes: Annotated[
+        bool,
+        typer.Option("--yes", "-y", help="Do not ask: train with the understood task"),
+    ] = False,
     plan: Annotated[
         Path | None, typer.Option(help="A PipelinePlan JSON file. Default: automatic settings")
+    ] = None,
+    cleaning_plan: Annotated[
+        Path | None,
+        typer.Option(help="A CleaningPlan JSON file, for example cleaning_plan.json of a run"),
     ] = None,
     problem_type: Annotated[
         ProblemChoice | None, typer.Option(help="Guessed from the target if not given")
@@ -270,58 +291,191 @@ def run(
     ] = None,
     out: Annotated[Path, typer.Option(help="Folder for the run results")] = Path("artifacts"),
 ) -> None:
-    """Everything: train, tune the best 2 models, test once, save the model and a report."""
+    """Everything: train, tune the best 2 models, test once, save the model and a report.
+
+    With --query, the LLM (or, without one, simple rules) works out the task and writes
+    the cleaning and pipeline plans. You confirm the task before anything is trained.
+    """
     settings = get_settings()
-    command = _base_command(
-        file,
-        target,
-        command="run",
-        plan=plan,
-        problem_type=problem_type,
-        split=split,
-        split_column=split_column,
-        seed=seed,
-        metric=metric,
-        positive_label=positive_label,
-        keep=keep,
-        drop=drop,
-        sensitive=sensitive,
-        trials=None if trials == DEFAULT_TRIALS else trials,
-        max_minutes=max_minutes,
-        out=out,
-    )
+    if target is None and query is None:
+        typer.echo(
+            'Error: give your goal with --query "<goal>", or the column with --target COLUMN.',
+            err=True,
+        )
+        raise typer.Exit(code=1)
+    flags = {
+        "problem_type": problem_type.value if problem_type else None,
+        "split": split.value if split else None,
+        "split_column": split_column,
+        "metric": metric,
+        "positive_label": positive_label,
+    }
+    fixed = {
+        "query": query,
+        "yes": yes,
+        "plan": plan,
+        "cleaning_plan": cleaning_plan,
+        "seed": seed,
+        "keep": keep,
+        "drop": drop,
+        "sensitive": sensitive,
+        "trials": None if trials == DEFAULT_TRIALS else trials,
+        "max_minutes": max_minutes,
+        "out": out,
+    }
+
+    def command_for(column: str | None, **changes) -> list[str]:
+        """The user's command again, with the task and cleaning plan written out."""
+        return _base_command(file, column, command="run", **(fixed | flags | changes))
+
+    seed = settings.random_seed if seed is None else seed
     minutes = settings.run_max_minutes if max_minutes is None else max_minutes
+    console = Console(width=max(Console().width, 120))
+    planner = None
+    options = dict(flags)
     try:
         if metric is not None and metric not in Metric.__args__:
             raise TrainError(f"Unknown metric '{metric}'. Choose one of: {', '.join(NAMES)}.")
+        user_plan = load_plan(plan) if plan else None
+        user_cleaning = load_cleaning_plan(cleaning_plan) if cleaning_plan else None
+        if query is None:
+            options["cleaning_plan"] = user_cleaning
+        else:
+            planner, planned = _plan_with_llm(
+                console,
+                settings,
+                file,
+                query,
+                target,
+                flags,
+                user_plan,
+                user_cleaning,
+                seed,
+                yes,
+                command_for,
+            )
+            options |= planned
+            target, user_plan = options.pop("target"), None  # the plan maker has the plan
         result = run_file(
             file,
             target,
-            seed=settings.random_seed if seed is None else seed,
+            seed=seed,
             max_mb=settings.max_upload_mb,
             max_rows=settings.max_rows,
             time_limit_seconds=60 * minutes,
             n_trials=trials,
             sensitive=sensitive or [],
-            plan=load_plan(plan) if plan else None,
-            problem_type=problem_type.value if problem_type else None,
-            split=split.value if split else None,
-            split_column=split_column,
-            metric=metric,
-            positive_label=positive_label,
+            plan=user_plan,
             keep=keep or [],
             drop=drop or [],
             artifacts_dir=out,
+            query=query,
+            **options,
         )
     except DecisionsNeeded as needed:
-        _show_decisions(needed, command)
+        if planner is None:
+            _show_decisions(needed, command_for(target))
+        else:
+            again = _task_flags(options) | {"cleaning_plan": needed.run_dir / "cleaning_plan.json"}
+            _show_decisions(needed, command_for(target, **again))
         raise typer.Exit(code=2) from None
+    except PlanningError as error:
+        typer.echo(f"Error: {error}", err=True)
+        raise typer.Exit(code=1) from None
     except RUN_ERRORS as error:
         typer.echo(f"Error: {error}", err=True)
         raise typer.Exit(code=1) from None
-    console = Console(width=max(Console().width, 120))
     _show_training(console, file.name, result.trained, tested=True)
     _show_run(console, result)
+    if planner is not None:
+        _show_planning(console, planner)
+
+
+TASK_FLAGS = ("problem_type", "split", "split_column", "metric", "positive_label")
+
+
+def _task_flags(options: dict) -> dict:
+    return {name: options.get(name) for name in TASK_FLAGS}
+
+
+def _plan_with_llm(
+    console, settings, file, query, target, flags, user_plan, user_cleaning, seed, yes, command_for
+) -> tuple[Planner, dict]:
+    """Understand the task (and confirm it), then the cleaning plan. Returns run options."""
+    run_id = new_run_id()
+    client = make_client(settings, run_id=run_id, seed=seed, use_cache=True)
+    for problem in setup_problems(settings):
+        console.print(Text(f"Warning: {problem}", style="yellow"))
+    if not client.enabled:
+        console.print("No LLM is used (LLM_PROVIDER=none): built-in rules decide.")
+    planner = Planner(client, query, settings.llm_max_input_tokens)
+    loaded = load_csv(file, max_mb=settings.max_upload_mb, max_rows=settings.max_rows)
+    profile = profile_dataframe(
+        loaded.data, encoding=loaded.encoding, separator=loaded.separator, notes=loaded.notes
+    )
+    options: dict = {"run_id": run_id}
+    if target is None:
+        task = _confirmed_task(console, planner, profile, loaded.data, flags, yes, command_for)
+        target = task.target
+        options |= {name: getattr(task, name) for name in TASK_FLAGS}
+        options |= {"task_reason": task.reason, "task_confidence": task.confidence}
+    else:
+        planner.user_task()
+    if target not in loaded.data.columns:
+        raise ExploreError(f"The target '{target}' is not a column.")
+    if user_cleaning is not None:
+        planner.user_cleaning_plan()
+        cleaning = user_cleaning
+    else:
+        cleaning = planner.cleaning_plan(profile, loaded.data, target)
+    options |= {
+        "target": target,
+        "cleaning_plan": cleaning,
+        "plan_maker": planner.plan_maker(user_plan),
+    }
+    return planner, options
+
+
+def _confirmed_task(console, planner, profile, data, flags, yes, command_for) -> TaskSpec:
+    task = _with_flags(planner.understand(profile, data), flags)
+    decision = planner.decisions[-1]
+    _show_task(console, task, decision)
+    if not task.supported:
+        console.print(
+            Text(
+                "This goal is not supported. Version 1 predicts one column of a table: "
+                "two classes, more classes, or a number. Nothing was trained.",
+                style="bold yellow",
+            )
+        )
+        raise typer.Exit(code=3)
+    problems = check_task_against_data(task, profile, data)
+    explicit = command_for(task.target, **{n: getattr(task, n) for n in TASK_FLAGS})
+    if problems:
+        for problem in problems:
+            console.print(Text(f"Problem: {problem}", style="yellow"))
+        console.print(
+            "The task does not fit the data. Nothing was trained. Correct it, for example:"
+        )
+        console.print(Text("  " + " ".join(explicit)))
+        raise typer.Exit(code=1)
+    if yes or typer.confirm("Train with these settings?", default=True):
+        return task
+    console.print("Nothing was trained. To change the task, edit and run:")
+    console.print(Text("  " + " ".join(explicit)))
+    raise typer.Exit(code=0)
+
+
+def _with_flags(task: TaskSpec, flags: dict) -> TaskSpec:
+    """Options the user typed win over the understood task."""
+    given = {name: value for name, value in flags.items() if value is not None}
+    if not given or not task.supported:
+        return task
+    try:
+        return TaskSpec.model_validate(task.model_dump() | given)
+    except ValidationError as error:
+        message = error.errors()[0]["msg"].removeprefix("Value error, ")
+        raise TrainError(f"The understood task and your options do not fit: {message}") from None
 
 
 @app.command()
@@ -371,6 +525,105 @@ def report(
         raise typer.Exit(code=1)
     console.print(Text(f"Report: {path}", style="bold"))
     console.print("Built from saved files. The test set was not opened again.")
+
+
+@app.command("check-llm")
+def check_llm() -> None:
+    """Send one tiny request to each configured model. Shows success, model and speed.
+
+    Keys are never shown. A model that is not configured is shown as "skipped".
+    """
+    settings = get_settings()
+    console = Console(width=max(Console().width, 120))
+    console.print(
+        f"LLM_PROVIDER={settings.llm_provider}, LLM_FALLBACK={settings.llm_fallback}. "
+        "Sending one tiny request to each configured model..."
+    )
+    results = check_models(settings)
+    table = Table(title="LLM check")
+    for column in ("Name", "Model", "Result", "Seconds", "Tokens in/out", "Detail"):
+        table.add_column(
+            column, justify="right" if column in {"Seconds", "Tokens in/out"} else "left"
+        )
+    styles = {"ok": "green", "failed": "red", "skipped": "dim"}
+    for r in results:
+        tokens = "-" if r.input_tokens is None else f"{r.input_tokens}/{r.output_tokens}"
+        table.add_row(
+            r.name,
+            Text(r.model),
+            Text(r.status, style=styles[r.status]),
+            "-" if r.seconds is None else f"{r.seconds:.2f}",
+            tokens,
+            Text(r.detail),
+        )
+    console.print(table)
+    for problem in setup_problems(settings):
+        console.print(Text(f"Warning: {problem}", style="yellow"))
+    if not any(r.status == "ok" for r in results):
+        console.print("No model answered correctly. Runs will use the built-in defaults.")
+        raise typer.Exit(code=1)
+
+
+@app.command("llm-calls")
+def llm_calls(
+    run: Annotated[
+        str | None, typer.Option(help="Only the calls of this run (folder name)")
+    ] = None,
+    last: Annotated[int, typer.Option(min=1, help="Show the last N calls")] = 30,
+) -> None:
+    """Show the logged LLM calls (tokens, time, status). Keys and prompts are never logged."""
+    settings = get_settings()
+    rows = read_calls(settings.database_path, run_id=run, last=None if run else last)
+    console = Console(width=max(Console().width, 140))
+    if not rows:
+        console.print("No LLM calls logged yet.")
+        return
+    table = Table(title=f"LLM calls ({settings.database_path})")
+    columns = ["Time", "Run", "Purpose", "Provider", "Model", "Prompt", "Try", "In", "Out"]
+    for column in columns + ["Seconds", "Status", "Error"]:
+        table.add_column(column)
+    for r in rows:
+        table.add_row(
+            r["time"],
+            Text(r["run_id"]),
+            r["purpose"],
+            r["provider"],
+            Text(r["model"]),
+            r["prompt_version"],
+            str(r["attempt"]),
+            _number_or_dash(r["input_tokens"]),
+            _number_or_dash(r["output_tokens"]),
+            _number_or_dash(r["seconds"]),
+            r["status"],
+            Text(short_error(r["error"] or "")),
+        )
+    console.print(table)
+    tokens_in = sum(r["input_tokens"] or 0 for r in rows)
+    tokens_out = sum(r["output_tokens"] or 0 for r in rows)
+    console.print(f"{len(rows)} calls, {tokens_in:,} input and {tokens_out:,} output tokens.")
+
+
+SHORT_ERROR_LENGTH = 60
+ERROR_CODE = re.compile(r"Error code: (\d+)")
+ERROR_STATUS = re.compile(r"[\"']status[\"']:\s*[\"']([A-Z_]+)[\"']")
+ERROR_MESSAGE = re.compile(r"[\"']message[\"']:\s*[\"']([^\"']+)")
+
+
+def short_error(text: str) -> str:
+    """One short line for the table, for example "503 UNAVAILABLE: This model is ...".
+    The full text stays in SQLite."""
+    code, status, message = (p.search(text) for p in (ERROR_CODE, ERROR_STATUS, ERROR_MESSAGE))
+    if code or message:
+        head = " ".join(m.group(1) for m in (code, status) if m)
+        text = f"{head}: {message.group(1)}" if message else head
+    text = " ".join(text.split())
+    if len(text) <= SHORT_ERROR_LENGTH:
+        return text
+    return text[: SHORT_ERROR_LENGTH - 3] + "..."
+
+
+def _number_or_dash(value) -> str:
+    return "-" if value is None else str(value)
 
 
 # Everything printed from the file is wrapped in Text(...), so text inside a cell is
@@ -538,12 +791,16 @@ def _quote(value: str) -> str:
     return f'"{value}"' if any(ch in value for ch in " '&|;<>()$`") else value
 
 
-def _base_command(file: Path, target: str, command: str = "train", **options) -> list[str]:
+def _base_command(file: Path, target: str | None, command: str = "train", **options) -> list[str]:
     """The user's command again, so it can be printed with the missing choices added."""
-    parts = ["uv", "run", "automl", command, _quote(str(file)), "--target", _quote(target)]
+    parts = ["uv", "run", "automl", command, _quote(str(file))]
+    if target is not None:
+        parts += ["--target", _quote(target)]
     for name, value in options.items():
         flag = "--" + name.replace("_", "-")
-        if name in {"keep", "drop", "sensitive"}:
+        if isinstance(value, bool):
+            parts += [flag] if value else []
+        elif name in {"keep", "drop", "sensitive"}:
             for column in value or []:
                 parts += [flag, _quote(column)]
         elif value is not None and not (name == "out" and value == Path("artifacts")):
@@ -735,3 +992,50 @@ def _show_run(console: Console, result: RunResult) -> None:
 def _saved_scores(run_dir: Path) -> dict | None:
     path = run_dir / "test" / "scores.json"
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+
+
+# ---------- run with a goal (Phase 6) ----------
+
+
+def _show_task(console: Console, task: TaskSpec, decision: Decision) -> None:
+    if decision.source == "default":
+        who = "built-in rules"  # the notes below say why
+    else:
+        who = f"{decision.source}, {decision.model}" + (
+            " (saved answer)" if decision.from_cache else ""
+        )
+    table = Table(title=f"Understood task (decided by {who})", show_header=False)
+    table.add_column("What", style="bold")
+    table.add_column("Value")
+    if task.supported:
+        table.add_row("Target", Text(task.target))
+        table.add_row("Problem type", task.problem_type)
+        table.add_row("Metric", f"{NAMES[task.metric]} ({task.metric})")
+        if task.positive_label is not None:
+            table.add_row("Positive class", Text(task.positive_label))
+        column = f", column '{task.split_column}'" if task.split_column else ""
+        table.add_row("Split", Text(f"{task.split}{column}"))
+    else:
+        table.add_row("Supported", "no")
+    table.add_row("Confidence", f"{task.confidence:.2f}")
+    table.add_row("Reason", Text(task.reason))
+    console.print(table)
+    for problem in decision.problems:
+        console.print(Text(f"Note: {problem}", style="yellow"))
+
+
+def _show_planning(console: Console, planner: Planner) -> None:
+    names = {
+        "understand_task": "Task",
+        "plan_cleaning": "Cleaning plan",
+        "plan_pipeline": "Pipeline plan",
+    }
+    for d in planner.decisions:
+        if d.source in {"user", "default"}:
+            who = "you" if d.source == "user" else "built-in default"
+        else:
+            who = f"{d.source} ({d.model})" + (", saved answer" if d.from_cache else "")
+        line = f"{names.get(d.step, d.step)}: {who}"
+        if d.attempts > 1 or (d.source == "default" and d.problems):
+            line += f" after {d.attempts} LLM answer(s)"
+        console.print(Text(line))

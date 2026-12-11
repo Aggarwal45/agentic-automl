@@ -150,6 +150,7 @@ def _load(run_dir: Path) -> dict:
         "errors": files.ERRORS_FILE,
         "fairness": files.FAIRNESS_FILE,
         "threshold_table": files.THRESHOLD_TABLE_FILE,
+        "llm": "llm_decisions.json",
     }
     data = {key: _read(run_dir, name) for key, name in names.items()}
     data["run_id"] = run_dir.name
@@ -194,6 +195,7 @@ def _view(d: dict) -> dict:
         "errors": _errors(d["errors"], problem_type),
         "fairness": d["fairness"],
         "steps": _steps(d),
+        "planning": _planning(d["llm"]),
         "versions": d["versions"] or {},
     }
     if scores:
@@ -347,6 +349,38 @@ def _steps(d: dict) -> dict:
         "trials": run["n_trials"],
         "minutes": run["time_limit_seconds"] / 60,
     }
+
+
+STEP_NAMES = {
+    "understand_task": "Task (target, problem type, metric)",
+    "plan_cleaning": "Cleaning plan",
+    "plan_pipeline": "Pipeline plan",
+}
+
+
+def _planning(llm: dict | None) -> dict | None:
+    """Who made each decision (Phase 6). None for runs started with --target only."""
+    if not llm:
+        return None
+    rows = []
+    for d in llm["decisions"]:
+        if d["source"] == "user":
+            who = "you (command line or file)"
+        elif d["source"] == "default":
+            who = "built-in default"
+        else:
+            who = f"LLM: {d['source']}, {d['model']}" + (
+                " (saved answer)" if d["from_cache"] else ""
+            )
+        rows.append(
+            {
+                "step": STEP_NAMES.get(d["step"], d["step"]),
+                "who": who,
+                "attempts": d["attempts"],
+                "problems": d["problems"],
+            }
+        )
+    return {"goal": llm["goal"], "rows": rows}
 
 
 # ---------- charts (PNG inside the page, so the report is one file) ----------
