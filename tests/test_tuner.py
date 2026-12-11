@@ -1,11 +1,10 @@
 """Tuning on the saved folds, and choosing the winner by CV score (section 6.4)."""
 
-import time
-
 import optuna
 import pytest
 
 from automl_agent.data.splitter import load_folds, load_train
+from automl_agent.ml.budget import TimeBudget
 from automl_agent.ml.features import MakeFeatures
 from automl_agent.ml.models import ALL_MODELS, make_model
 from automl_agent.ml.target import to_codes
@@ -123,7 +122,7 @@ def trained(tmp_path_factory):
     return result
 
 
-def tune(trained, n_trials=3, deadline=None):
+def tune(trained, n_trials=3, seconds=600):
     train = load_train(trained.run_dir)
     y = to_codes(train["y"], trained.mapping)
     return tune_models(
@@ -138,7 +137,7 @@ def tune(trained, n_trials=3, deadline=None):
         seed=0,
         n_classes=2,
         n_trials=n_trials,
-        deadline=time.monotonic() + 600 if deadline is None else deadline,
+        budget=TimeBudget(seconds),
     )
 
 
@@ -168,7 +167,7 @@ def test_trial_one_is_the_default_and_tuning_never_looks_worse(trained, monkeypa
 
 
 def test_no_time_left_keeps_only_the_default(trained):
-    tunings = tune(trained, n_trials=30, deadline=time.monotonic() - 1)
+    tunings = tune(trained, n_trials=30, seconds=0)
     for t in tunings:
         assert len(t.trials) == 1
         assert t.stopped_by == "the time limit"

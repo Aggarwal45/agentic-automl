@@ -251,3 +251,30 @@ def test_a_regression_run_has_no_threshold_table(tmp_path):
     html = result.report.read_text(encoding="utf-8")
     assert "What if the model said" not in html
     assert "largest errors" in html
+
+
+def test_benchmark_mode_gives_the_same_scores_without_the_report(finished_run, tmp_path):
+    from automl_agent.ml import run
+    from automl_agent.schemas import PipelinePlan
+
+    result = run.run_file(
+        finished_run.csv,
+        "y",
+        seed=0,
+        max_mb=10,
+        max_rows=10_000,
+        time_limit_seconds=600,
+        n_trials=3,
+        sensitive=["city"],
+        plan=PipelinePlan(models=["linear", "lightgbm"], rationale="test"),
+        metric="f1",
+        positive_label=POSITIVE,
+        artifacts_dir=tmp_path / "out",
+        full_report=False,
+    )
+    full = json.loads((finished_run.run_dir / "test" / "scores.json").read_text())
+    fast = json.loads((result.run_dir / "test" / "scores.json").read_text())
+    assert fast == full
+    assert result.report is None
+    assert not (result.run_dir / "explain.json").exists()
+    assert not (result.run_dir / "report.html").exists()

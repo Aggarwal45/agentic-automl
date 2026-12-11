@@ -75,3 +75,18 @@ def _prediction_frame(test, target, values, chances, mapping: TargetMapping) -> 
     for code in range(len(mapping.classes)):
         frame[f"p{code}"] = chances[:, code]
     return frame
+
+
+def open_for_other_tool(
+    run_dir: str | Path, saved_model: str | Path, target: str
+) -> tuple[pd.DataFrame, pd.Series]:
+    """Phase 5: the test rows of a benchmark split for another tool (AutoGluon).
+
+    The other tool's model must already be saved, so nothing it chose can depend on the
+    test rows. Opens the test set once and returns the features and the target apart:
+    only the features may be given to the other tool.
+    """
+    if not Path(saved_model).exists():
+        raise FinalTestError("The other tool's model must be saved before the test set is opened.")
+    test = evaluator.open_test_set(run_dir)  # the one and only time for this split
+    return test.drop(columns=[target]), test[target]

@@ -101,3 +101,43 @@ uv run automl predict artifacts/runs/<run_folder> new.csv --out predictions.csv
 New data is cleaned with the saved cleaning plan. A missing column gives a clear error; extra
 columns and the target column are ignored. The model file is only loaded if its SHA-256 matches
 the one saved with it.
+
+## Benchmark against AutoGluon (Phase 5)
+
+The datasets, targets, metrics and splits are in `benchmarks/datasets.yaml`. AutoGluon has its
+own environment (ignored by Git), because its package versions may conflict with ours:
+
+```text
+uv venv .venv-autogluon --python 3.12
+uv pip install --python .venv-autogluon -r benchmarks/autogluon-requirements.txt
+```
+
+Kaggle downloads read the token from the `KAGGLE_API_TOKEN` environment variable. For a
+competition, first open its page on Kaggle and accept the rules.
+
+```text
+uv run automl benchmark download titanic telco california
+uv run automl benchmark estimate titanic telco california
+uv run automl benchmark run titanic telco california
+uv run automl benchmark summarize
+uv run automl benchmark submit titanic
+```
+
+For each dataset and seed, both tools get the same cleaned training and test rows, the same
+dropped columns (IDs, the group column and leak columns), the same metric and the same time
+limit: 5 minutes under 20,000 rows, 10 minutes for larger datasets (`--minutes` sets another
+one). AutoGluon runs seeds 1, 2 and 3; our tool runs seed 1 (`--our-seed`), and its seeds 2 and 3
+are marked for Phase 12. Our time limit is firm: time is kept back for the final fit and the
+test, and a model or trial that would not fit is stopped between folds. Every row records the
+real seconds of the tool (`tool_seconds`) and flags runs more than 10% over the limit
+(`over_limit`). Before each dataset the free memory is checked; if it is too low, the benchmark
+stops and says so (rows are never sampled). AutoGluon gets the test features only after its model is saved, and every
+score is computed by our code. Each run is saved at once as one row of
+`benchmarks/results/results.csv`, so a stopped benchmark continues where it stopped when you
+start the same command again. `submit` only writes a file; upload it on Kaggle yourself.
+
+To keep a long run going after you close the terminal (PowerShell):
+
+```text
+Start-Process uv -ArgumentList "run automl benchmark run titanic telco california" -WindowStyle Hidden -RedirectStandardOutput artifacts\benchmark\log.txt -RedirectStandardError artifacts\benchmark\errors.txt
+```

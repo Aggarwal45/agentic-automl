@@ -11,7 +11,6 @@ The safe order (section 4):
 """
 
 import json
-import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -20,6 +19,7 @@ import numpy as np
 import pandas as pd
 
 from automl_agent.data.splitter import load_folds, load_train
+from automl_agent.ml.budget import TimeBudget
 from automl_agent.ml.evaluator import OPENED_FILE
 from automl_agent.ml.explain import error_groups, importance, sample_rows
 from automl_agent.ml.export import WINNER_FILE, save_columns, save_model, save_versions
@@ -39,8 +39,6 @@ from automl_agent.ml.train_run import TrainError, TrainResult, train_file
 from automl_agent.ml.trainer import fit_pipeline, out_of_fold, predict_frame
 from automl_agent.ml.tuner import DEFAULT_TRIALS, ModelTuning, Winner, choose_winner, tune_models
 from automl_agent.schemas import PipelinePlan, TaskSpec
-
-TUNING_SHARE = 0.85  # tuning may run until 85% of the run's time; the rest is for the end
 
 RUN_FILE = "run.json"
 CLEANING_LOG_FILE = "cleaning_log.json"
@@ -80,10 +78,19 @@ def run_file(
     time_limit_seconds: float,
     n_trials: int = DEFAULT_TRIALS,
     sensitive: list[str] | tuple[str, ...] = (),
+    full_report: bool = True,
     **train_options,
 ) -> RunResult:
-    """Run everything on one CSV file. train_options go to train_file (plan, split, ...)."""
-    started = time.monotonic()
+    """Run everything on one CSV file. train_options go to train_file (plan, split, ...).
+
+    full_report=False (benchmarks): after the test only the test scores are made. SHAP,
+    error groups, the threshold table, fairness, charts and the HTML report are skipped.
+    All of them come after the test, so the scores are exactly the same.
+
+    The time limit is firm (ml/budget.py): training, tuning, the final fit and the test
+    end within it. The explanation and the report (full_report=True) come after it.
+    """
+    budget = TimeBudget(time_limit_seconds)
     trained = train_file(
         path,
         target,
@@ -91,6 +98,7 @@ def run_file(
         max_mb=max_mb,
         max_rows=max_rows,
         time_limit_seconds=time_limit_seconds,
+        budget=budget,
         **train_options,
     )
     run_dir, task = trained.run_dir, trained.task
@@ -113,7 +121,7 @@ def run_file(
         seed=seed,
         n_classes=n_classes,
         n_trials=n_trials,
-        deadline=started + TUNING_SHARE * time_limit_seconds,
+        budget=budget,
     )
     _write(run_dir / TUNING_FILE, [t.model_dump() for t in tunings])
     winner = choose_winner(tunings, task.metric, task.problem_type)
@@ -130,8 +138,11 @@ def run_file(
 
     run_final_test(run_dir, list(sensitive))  # the test set is opened here, once
     _update_run(run_dir, stage="tested")
-    problems, report = finish_run(run_dir)
-    _update_run(run_dir, stage="done", finished_at=_now())
+    if full_report:
+        problems, report = finish_run(run_dir)
+    else:
+        problems, report = finish_scores_only(run_dir), None
+    _update_run(run_dir, stage="done", finished_at=_now(), full_report=full_report)
     return RunResult(run_dir, trained, tunings, winner, threshold, problems, report)
 
 
@@ -250,6 +261,16 @@ def finish_run(run_dir: str | Path) -> tuple[list[str], Path | None]:
         problems.append(_problem("report", error))
     _write(run_dir / PROBLEMS_FILE, problems)
     return problems, report
+
+
+def finish_scores_only(run_dir: str | Path) -> list[str]:
+    """Benchmark mode: only test/scores.json, made exactly as in finish_run.
+    `automl report <run_folder>` can still make the rest later from the saved files."""
+    run_dir = Path(run_dir)
+    _require_predictions(run_dir)
+    _write(run_dir / SCORES_FILE, _make_scores(load_context(run_dir)))
+    _write(run_dir / PROBLEMS_FILE, [])
+    return []
 
 
 def _require_predictions(run_dir: Path) -> None:

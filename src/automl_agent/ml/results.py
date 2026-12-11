@@ -102,7 +102,7 @@ def scores_on_test(
         "bootstrap_samples": N_BOOTSTRAP,
         "bootstrap_skipped": skipped,
         "extra": {m: shown(m, metric_value(m, y, values, chances, n_classes)) for m in extras},
-        "dummy_shown": shown(metric, _dummy_score(metric, y, dummy, n_classes, problem_type)),
+        "dummy_shown": shown(metric, dummy_score(metric, y, dummy, n_classes, problem_type)),
     }
     if problem_type == "regression":
         found.update(_regression_details(pred))
@@ -137,7 +137,7 @@ def bootstrap(
     return float(low), float(high), skipped
 
 
-def _dummy_score(metric, y, dummy: dict, n_classes: int, problem_type: ProblemType) -> float:
+def dummy_score(metric, y, dummy: dict, n_classes: int, problem_type: ProblemType) -> float:
     """The simple guess, fitted on the training rows: class shares, or the average."""
     if problem_type == "regression":
         return metric_value(metric, y, np.full(len(y), dummy["mean"]), None, n_classes)

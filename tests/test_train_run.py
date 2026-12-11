@@ -123,6 +123,17 @@ def test_a_kept_column_is_used(shop_csv):
     assert linear.mean > 0.99  # the leak is real: that is why we asked
 
 
+def test_benchmark_mode_drops_ask_columns_but_respects_keep(shop_csv):
+    result = run(shop_csv, auto_drop_asked=True)
+    assert result.dropped == ["score_after"]
+    assert "score_after" not in result.recipe.rules
+    assert "dropped automatically" in result.recipe.excluded["score_after"]
+    decisions = json.loads((result.run_dir / "leak_decisions.json").read_text(encoding="utf-8"))
+    assert decisions["decided_by"].startswith("benchmark")
+    kept = run(shop_csv, auto_drop_asked=True, keep=["score_after"])
+    assert kept.dropped == [] and "score_after" in kept.recipe.rules
+
+
 def test_the_test_set_is_never_opened(shop_csv, monkeypatch):
     def forbidden(*args, **kwargs):
         raise AssertionError("the test set was opened")
@@ -143,6 +154,7 @@ def test_results_and_decisions_are_saved(shop_csv):
     assert (task["metric"], task["positive_label"]) == ("roc_auc", "yes")
     decisions = json.loads((folder / "leak_decisions.json").read_text(encoding="utf-8"))
     assert decisions["drop"] == ["score_after"]
+    assert decisions["decided_by"] == "user"
     training = json.loads((folder / "training" / "results.json").read_text(encoding="utf-8"))
     assert [m["model"] for m in training["models"]] == ["dummy", "linear", "lightgbm"]
     assert len(training["models"][1]["fold_scores"]) == training["n_folds"]

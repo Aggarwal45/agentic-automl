@@ -24,3 +24,6 @@ dist/
 # Operating system
 .DS_Store
 Thumbs.db
+
+# AutoGluon has its own environment (Phase 5), because its package versions may conflict with ours
+/.venv-autogluon/

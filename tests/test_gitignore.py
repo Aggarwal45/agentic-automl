@@ -5,7 +5,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_secrets_and_data_are_ignored():
     lines = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
-    for pattern in [".env", "/data/", "/artifacts/"]:
+    for pattern in [".env", "/data/", "/artifacts/", "/.venv-autogluon/"]:
         assert pattern in lines, f"{pattern} is missing from .gitignore"
 
 

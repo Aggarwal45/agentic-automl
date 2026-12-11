@@ -7,6 +7,7 @@ set is not touched here: this module never imports ml/evaluator.py.
 
 import time
 import warnings
+from collections.abc import Callable
 from typing import Literal
 
 import numpy as np
@@ -15,12 +16,14 @@ from pydantic import BaseModel
 from sklearn.utils.class_weight import compute_sample_weight
 
 from automl_agent.data.splitter import Fold
+from automl_agent.ml.budget import TimeBudget
 from automl_agent.ml.metrics import NEEDS_PROBABILITIES, score
 from automl_agent.ml.models import BASELINES, make_model
 from automl_agent.ml.pipeline import Recipe, build_pipeline
 from automl_agent.schemas import PipelinePlan, ProblemType
 
 TIME_SHARE_FOR_TRAINING = 0.6  # stop starting new models after 60% of the run's time
+TOP_MODELS = 2  # the best 2 models are tuned; one of them wins
 MAX_ERROR_LENGTH = 300
 MAX_WARNINGS = 3
 
@@ -58,16 +61,19 @@ def train_models(
     started: float,
     time_limit_seconds: float,
     n_classes: int = 0,
+    budget: TimeBudget | None = None,
 ) -> list[ModelResult]:
     """Train every model of the plan. One failed model never stops the others.
 
     `train` holds the training rows (index = row numbers) and `y` the encoded target.
-    `started` is time.monotonic() at the start of the run.
+    `started` is time.monotonic() at the start of the run. The run's budget may be
+    given instead; then started and time_limit_seconds are not used.
     """
+    budget = budget or TimeBudget(time_limit_seconds, started=started)
     X = train[recipe.input_columns]  # the only columns a model may ever see
     results = []
     for name in models_to_train(plan):
-        if time.monotonic() - started > TIME_SHARE_FOR_TRAINING * time_limit_seconds:
+        if budget.used() > TIME_SHARE_FOR_TRAINING * budget.limit:
             results.append(
                 ModelResult(
                     model=name,
@@ -76,10 +82,32 @@ def train_models(
                 )
             )
             continue
-        results.append(
-            train_one(name, X, y, folds, recipe, plan, problem_type, metric, seed, n_classes)
-        )
+        # The baselines are fast and always finish: a run needs at least one model.
+        check = None if name in BASELINES else time_check(budget, len(folds))
+        setting = (problem_type, metric, seed, n_classes)
+        results.append(train_one(name, X, y, folds, recipe, plan, *setting, keep_going=check))
+        budget.reserve = end_reserve([r.seconds for r in best_finished(results)], budget, folds)
     return results
+
+
+def best_finished(results: list[ModelResult], n: int = TOP_MODELS) -> list[ModelResult]:
+    """The n best finished models by mean CV score, without the dummy baseline."""
+    finished = [r for r in results if r.status == "ok" and r.model != "dummy"]
+    return sorted(finished, key=lambda r: -r.mean)[:n]
+
+
+def end_reserve(cv_seconds: list[float], budget: TimeBudget, folds: list[Fold]) -> float:
+    """Time to keep for the end of the run: enough for the slowest likely winner."""
+    return max((budget.end_cost(s, len(folds)) for s in cv_seconds), default=0.0)
+
+
+def time_check(budget: TimeBudget, n_folds: int) -> Callable[[float, float], bool]:
+    """Asked between folds: may this model go on? Its own end must fit too, if it wins."""
+
+    def keep_going(seconds_left: float, total_seconds: float) -> bool:
+        return budget.has_room(seconds_left, budget.end_cost(total_seconds, n_folds))
+
+    return keep_going
 
 
 def train_one(
@@ -94,15 +122,21 @@ def train_one(
     seed: int,
     n_classes: int,
     params: dict | None = None,
+    keep_going: Callable[[float, float], bool] | None = None,
 ) -> ModelResult:
-    """Train one model with the given settings (None: defaults) on every saved fold."""
+    """Train one model with the given settings (None: defaults) on every saved fold.
+
+    keep_going(seconds_left, total_seconds) is asked after every fold, with the time
+    this model still needs and its total time, both guessed from the folds so far.
+    If it says no, the model stops and its result is "skipped".
+    """
     start = time.perf_counter()
     valid_scores: list[float] = []
     train_scores: list[float] = []
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         try:
-            for fold in folds:
+            for number, fold in enumerate(folds, start=1):
                 X_fit, y_fit = X.loc[fold.train], y.loc[fold.train]
                 pipeline = fit_pipeline(
                     name, params, X_fit, y_fit, recipe, plan, problem_type, seed
@@ -110,6 +144,10 @@ def train_one(
                 X_valid, y_valid = X.loc[fold.valid], y.loc[fold.valid]
                 valid_scores.append(_score(pipeline, X_valid, y_valid, metric, n_classes))
                 train_scores.append(_score(pipeline, X_fit, y_fit, metric, n_classes))
+                spent = time.perf_counter() - start
+                total = spent / number * len(folds)
+                if keep_going and not keep_going(total - spent, total):
+                    return _stopped(name, number, len(folds), spent, caught)
         except Exception as error:  # any error: one failed model must not stop the run
             return ModelResult(
                 model=name,
@@ -127,6 +165,16 @@ def train_one(
         std=float(np.std(valid_scores)),
         train_mean=float(np.mean(train_scores)),
         seconds=round(time.perf_counter() - start, 2),
+        warnings=_unique_messages(caught),
+    )
+
+
+def _stopped(name: str, number: int, n_folds: int, spent: float, caught) -> ModelResult:
+    return ModelResult(
+        model=name,
+        status="skipped",
+        seconds=round(spent, 2),
+        error=f"stopped after fold {number} of {n_folds}: not enough time left in the limit",
         warnings=_unique_messages(caught),
     )
 

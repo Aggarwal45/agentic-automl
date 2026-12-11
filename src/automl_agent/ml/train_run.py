@@ -8,7 +8,6 @@ The test set is never opened here: this module does not import ml/evaluator.py.
 """
 
 import json
-import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -18,6 +17,7 @@ from pydantic import ValidationError
 from automl_agent.agent.validator import check_plan_against_data, validate_plan
 from automl_agent.data.explore import ExploreResult, explore_file
 from automl_agent.data.splitter import load_folds, load_train
+from automl_agent.ml.budget import TimeBudget
 from automl_agent.ml.metrics import NAMES, MetricError, check_metric, default_metric
 from automl_agent.ml.models import ALL_MODELS
 from automl_agent.ml.pipeline import PipelineError, Recipe, column_kind, resolve_columns
@@ -29,6 +29,9 @@ DEFAULT_PLAN = PipelinePlan(
     models=list(ALL_MODELS),
     rationale="Default plan: automatic settings for every column, all models.",
 )
+
+
+BENCHMARK_DECISION = "benchmark: ask columns dropped automatically"
 
 
 class TrainError(ValueError):
@@ -92,10 +95,17 @@ def train_file(
     positive_label: str | None = None,
     keep: list[str] | tuple[str, ...] = (),
     drop: list[str] | tuple[str, ...] = (),
+    auto_drop_asked: bool = False,
     artifacts_dir: str | Path = "artifacts",
+    budget: TimeBudget | None = None,
 ) -> TrainResult:
-    """Run Phase 2 and Phase 3 on one CSV file. Saves everything in a new run folder."""
-    started = time.monotonic()
+    """Run Phase 2 and Phase 3 on one CSV file. Saves everything in a new run folder.
+
+    auto_drop_asked: for automatic benchmarks only. Every column the leakage checks
+    marked "ask" is dropped without asking, and this is logged in leak_decisions.json.
+    budget: the time of a whole run (ml/run.py). Without it, the limit starts now.
+    """
+    budget = budget or TimeBudget(time_limit_seconds)
     both = sorted(set(keep) & set(drop))
     if both:
         raise TrainError(f"A column cannot be kept and dropped: {', '.join(both)}")
@@ -118,12 +128,15 @@ def train_file(
     profile_kinds = {c.name: c.kind for c in explored.profile.columns}
     forbidden, asked = never_use(explored, profile_kinds, target)
     _check_decisions(asked, keep, drop)
+    if auto_drop_asked:
+        drop = sorted(set(drop) | (set(asked) - set(keep)))
     y, mapping, positive_classes = _encode(train[target], config.problem_type, positive_label)
     undecided = {c: why for c, why in asked.items() if c not in keep and c not in drop}
     if undecided or positive_classes:
         raise DecisionsNeeded(run_dir, positive_classes, undecided)
+    who = "dropped automatically (benchmark)" if auto_drop_asked else "you chose to drop it"
     for column in drop:
-        forbidden[column] = f"you chose to drop it ({'; '.join(asked[column])})"
+        forbidden[column] = f"{who} ({'; '.join(asked[column])})"
 
     plan = plan or DEFAULT_PLAN
     metric = metric or default_metric(config.problem_type, y)
@@ -158,9 +171,10 @@ def train_file(
         problem_type=config.problem_type,
         metric=metric,
         seed=seed,
-        started=started,
+        started=budget.started,
         time_limit_seconds=time_limit_seconds,
         n_classes=len(mapping.classes),
+        budget=budget,
     )
     result = TrainResult(
         run_dir=run_dir,
@@ -174,7 +188,8 @@ def train_file(
         kept=sorted(keep),
         dropped=sorted(drop),
     )
-    _save(result, asked, seed, time_limit_seconds)
+    decided_by = BENCHMARK_DECISION if auto_drop_asked else "user"
+    _save(result, asked, seed, time_limit_seconds, decided_by)
     return result
 
 
@@ -235,14 +250,17 @@ def _check_plan(
         raise TrainError("The plan has problems:\n- " + "\n- ".join(errors))
 
 
-def _save(result: TrainResult, asked: dict[str, list[str]], seed: int, limit: float) -> None:
+def _save(
+    result: TrainResult, asked: dict[str, list[str]], seed: int, limit: float, decided_by: str
+) -> None:
     run_dir = result.run_dir
     files = {
         "task.json": result.task.model_dump_json(indent=2),
         "pipeline_plan.json": result.plan.model_dump_json(indent=2),
         "target_mapping.json": result.mapping.model_dump_json(indent=2),
         "leak_decisions.json": json.dumps(
-            {"asked": asked, "keep": result.kept, "drop": result.dropped}, indent=2
+            {"asked": asked, "keep": result.kept, "drop": result.dropped, "decided_by": decided_by},
+            indent=2,
         ),
     }
     for name, text in files.items():

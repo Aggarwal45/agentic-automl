@@ -1,0 +1,5 @@
+# The separate AutoGluon environment for the Phase 5 benchmark. Python 3.12.
+#   uv venv .venv-autogluon --python 3.12
+#   uv pip install --python .venv-autogluon -r benchmarks/autogluon-requirements.txt
+autogluon.tabular[all]==1.6.3
+pyarrow

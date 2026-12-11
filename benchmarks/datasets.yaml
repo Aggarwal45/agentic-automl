@@ -1,0 +1,159 @@
+# Phase 5 benchmark: the 10 datasets.
+#
+# Every tool gets the same cleaned rows, the same split, the same dropped columns,
+# the same metric and the same time limit. The settings below are the task, never a
+# hint to the model: no dataset gets its own pipeline plan.
+#
+# source: kaggle_competition (accept the rules on its page first), kaggle_dataset,
+#         openml or sklearn.
+# file:   the CSV inside the download that holds the labelled rows.
+# kaggle_test_file and submission: only for competitions. Submissions are prepared,
+#         never uploaded.
+# expected_leaks: only used to CHECK that the leakage checks found these columns by
+#         themselves. They are never dropped because they are listed here.
+# batch:  1 = Titanic, Telco, California (run first). 2 = the other 7.
+
+datasets:
+  - name: titanic
+    source: kaggle_competition
+    ref: titanic
+    file: train.csv
+    target: Survived
+    problem_type: binary
+    positive_label: "1"
+    metric: accuracy
+    split: stratified
+    what_it_tests: Missing values, small data
+    licence: Kaggle competition data. Accept the rules at https://www.kaggle.com/competitions/titanic/rules
+    kaggle_test_file: test.csv
+    submission: {id_column: PassengerId, kind: label, column: Survived}
+    percentile: false  # practice competition, and the answers are public
+    batch: 1
+
+  - name: telco
+    source: kaggle_dataset
+    ref: blastchar/telco-customer-churn
+    file: WA_Fn-UseC_-Telco-Customer-Churn.csv
+    target: Churn
+    problem_type: binary
+    positive_label: "Yes"
+    metric: roc_auc
+    split: stratified
+    what_it_tests: Numbers stored as text (TotalCharges)
+    licence: IBM sample data on Kaggle. See the licence on the dataset page.
+    batch: 1
+
+  - name: credit_card_fraud
+    source: kaggle_dataset
+    ref: mlg-ulb/creditcardfraud
+    file: creditcard.csv
+    target: Class
+    problem_type: binary
+    positive_label: "1"
+    metric: average_precision
+    split: stratified
+    what_it_tests: Very strong imbalance (about 0.17% fraud)
+    licence: ODbL according to the Kaggle page. Check the dataset page.
+    batch: 2
+
+  - name: adult
+    source: kaggle_dataset
+    ref: uciml/adult-census-income
+    file: adult.csv
+    target: income
+    problem_type: binary
+    positive_label: ">50K"
+    metric: roc_auc
+    split: stratified
+    what_it_tests: Missing values written as "?", fairness check
+    licence: UCI Adult data (CC BY 4.0 at UCI). Check the Kaggle dataset page.
+    batch: 2
+
+  - name: otto
+    source: kaggle_competition
+    ref: otto-group-product-classification-challenge
+    file: train.csv
+    target: target
+    problem_type: multiclass
+    metric: log_loss
+    split: stratified
+    what_it_tests: 9 classes, 93 columns without clear names
+    licence: Kaggle competition data. Accept the rules on the competition page.
+    kaggle_test_file: test.csv
+    submission: {id_column: id, kind: probabilities}
+    percentile: true
+    batch: 2
+
+  - name: forest_cover
+    source: kaggle_competition
+    ref: forest-cover-type-prediction
+    file: train.csv
+    target: Cover_Type
+    problem_type: multiclass
+    metric: accuracy
+    split: stratified
+    what_it_tests: 7 classes
+    licence: Kaggle competition data (UCI Covertype). Accept the rules on the competition page.
+    kaggle_test_file: test.csv
+    submission: {id_column: Id, kind: label, column: Cover_Type}
+    percentile: true
+    batch: 2
+
+  - name: obesity
+    source: kaggle_competition
+    ref: playground-series-s4e2
+    file: train.csv
+    target: NObeyesdad
+    problem_type: multiclass
+    metric: accuracy
+    split: stratified
+    what_it_tests: Mixed column types
+    licence: Kaggle Playground data. Accept the rules on the competition page.
+    kaggle_test_file: test.csv
+    submission: {id_column: id, kind: label, column: NObeyesdad}
+    percentile: true
+    batch: 2
+
+  - name: house_prices
+    source: kaggle_competition
+    ref: house-prices-advanced-regression-techniques
+    file: train.csv
+    target: SalePrice
+    problem_type: regression
+    metric: rmsle
+    split: random
+    what_it_tests: Many columns, skewed target
+    licence: Kaggle competition data (Ames Housing). Accept the rules on the competition page.
+    kaggle_test_file: test.csv
+    submission: {id_column: Id, kind: number, column: SalePrice}
+    percentile: false  # practice competition
+    batch: 2
+
+  - name: california
+    source: sklearn
+    ref: fetch_california_housing
+    file: california_housing.csv
+    target: MedHouseVal
+    problem_type: regression
+    metric: rmse
+    split: random
+    what_it_tests: Clean numeric data
+    licence: StatLib data, downloaded with scikit-learn.
+    batch: 1
+
+  - name: bike_sharing
+    source: kaggle_competition
+    ref: bike-sharing-demand
+    file: train.csv
+    target: count
+    problem_type: regression
+    metric: rmsle
+    split: time
+    split_column: datetime
+    what_it_tests: Time order, and casual + registered equals the target
+    licence: Kaggle competition data (UCI Bike Sharing). Accept the rules on the competition page.
+    kaggle_test_file: test.csv
+    submission: {id_column: datetime, kind: number, column: count}
+    percentile: true
+    expected_leaks: [casual, registered]
+    batch: 2

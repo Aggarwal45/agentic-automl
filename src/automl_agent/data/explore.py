@@ -12,10 +12,10 @@ from pathlib import Path
 import pandas as pd
 from pydantic import ValidationError
 
-from automl_agent.data.cleaner import LogEntry, clean, default_cleaning_plan
+from automl_agent.data.cleaner import CleaningResult, LogEntry, clean, default_cleaning_plan
 from automl_agent.data.eda import EdaSummary, run_eda
 from automl_agent.data.leakage import LeakageReport, check_leakage
-from automl_agent.data.loader import load_csv
+from automl_agent.data.loader import LoadedCsv, load_csv
 from automl_agent.data.profiler import DatasetProfile, profile_dataframe
 from automl_agent.data.splitter import SplitInfo, default_split, save_split
 from automl_agent.schemas import ProblemType, SplitConfig, SplitType
@@ -56,14 +56,7 @@ def explore_file(
     artifacts_dir: str | Path = "artifacts",
 ) -> ExploreResult:
     """Run Phase 2 on one CSV file and save everything in a new run folder."""
-    loaded = load_csv(path, max_mb=max_mb, max_rows=max_rows)
-    if target not in loaded.data.columns:
-        columns = ", ".join(map(str, loaded.data.columns[:30]))
-        raise ExploreError(f"The target '{target}' is not a column. Columns: {columns}")
-    profile = profile_dataframe(
-        loaded.data, encoding=loaded.encoding, separator=loaded.separator, notes=loaded.notes
-    )
-    cleaned = clean(loaded.data, default_cleaning_plan(profile), mode="train", target=target)
+    loaded, profile, cleaned = load_and_clean(path, target, max_mb=max_mb, max_rows=max_rows)
     data = cleaned.data
     warnings = _duplicates_without_ids(data, profile, target)
 
@@ -114,6 +107,24 @@ def explore_file(
         eda=eda,
         warnings=warnings + result.info.warnings + eda.warnings,
     )
+
+
+def load_and_clean(
+    path: str | Path, target: str, *, max_mb: float, max_rows: int
+) -> tuple[LoadedCsv, DatasetProfile, CleaningResult]:
+    """Load, profile (all rows) and clean with the default plan. Learns nothing for a model.
+
+    The benchmark calls this too, so every tool gets exactly the same cleaned rows.
+    """
+    loaded = load_csv(path, max_mb=max_mb, max_rows=max_rows)
+    if target not in loaded.data.columns:
+        columns = ", ".join(map(str, loaded.data.columns[:30]))
+        raise ExploreError(f"The target '{target}' is not a column. Columns: {columns}")
+    profile = profile_dataframe(
+        loaded.data, encoding=loaded.encoding, separator=loaded.separator, notes=loaded.notes
+    )
+    cleaned = clean(loaded.data, default_cleaning_plan(profile), mode="train", target=target)
+    return loaded, profile, cleaned
 
 
 def new_run_id() -> str:

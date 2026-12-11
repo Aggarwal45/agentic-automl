@@ -17,6 +17,7 @@ dependencies = [
     "pyarrow",
     "pydantic",
     "pydantic-settings",
+    "pyyaml>=6.0.4",
     "rich>=15.0.0",
     "scikit-learn>=1.9",
     "shap",

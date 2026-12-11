@@ -12,6 +12,7 @@ from rich.table import Table
 from rich.text import Text
 
 from automl_agent import __version__
+from automl_agent.benchmark.cli import app as benchmark_app
 from automl_agent.config import get_settings
 from automl_agent.data.cleaner import (
     CleaningError,
@@ -42,6 +43,7 @@ from automl_agent.ml.tuner import DEFAULT_TRIALS, TuningError
 from automl_agent.schemas import Metric
 
 app = typer.Typer(help="Agentic AutoML command line.", no_args_is_help=True)
+app.add_typer(benchmark_app, name="benchmark")
 
 
 @app.callback()

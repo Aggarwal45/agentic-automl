@@ -7,9 +7,12 @@ never by test score (rule 3). The test set is not touched here.
 Trial 1 of each model is its default setting. Phase 3 already scored the defaults on
 the same folds with the same seed, so that result is reused as trial 1 instead of
 being trained again. Tuning therefore can never look worse than not tuning.
+
+The time limit is firm (ml/budget.py). A new trial starts only if a trial as slow as
+the slowest one so far still fits, together with the end of the run. A trial that turns
+out slower is stopped between two folds.
 """
 
-import time
 from typing import Literal
 
 import numpy as np
@@ -19,13 +22,20 @@ from pydantic import BaseModel
 
 from automl_agent.agent.compare import is_better
 from automl_agent.data.splitter import Fold
+from automl_agent.ml.budget import TimeBudget
 from automl_agent.ml.metrics import NAMES, shown
 from automl_agent.ml.models import display_name
 from automl_agent.ml.pipeline import Recipe
-from automl_agent.ml.trainer import ModelResult, train_one
+from automl_agent.ml.trainer import (
+    TOP_MODELS,
+    ModelResult,
+    best_finished,
+    end_reserve,
+    time_check,
+    train_one,
+)
 from automl_agent.schemas import PipelinePlan, ProblemType
 
-TOP_MODELS = 2
 DEFAULT_TRIALS = 30
 
 optuna.logging.set_verbosity(optuna.logging.WARNING)
@@ -78,10 +88,10 @@ class Winner(BaseModel):
 
 def top_models(results: list[ModelResult], n: int = TOP_MODELS) -> list[ModelResult]:
     """The n best finished models by mean CV score. The dummy baseline is never tuned."""
-    finished = [r for r in results if r.status == "ok" and r.model != "dummy"]
-    if not finished:
+    best = best_finished(results, n)
+    if not best:
         raise TuningError("No real model finished in the comparison, so nothing can be tuned.")
-    return sorted(finished, key=lambda r: -r.mean)[:n]
+    return best
 
 
 def suggest(trial: optuna.Trial, name: str, problem_type: ProblemType) -> dict:
@@ -144,25 +154,34 @@ def tune_models(
     seed: int,
     n_classes: int,
     n_trials: int,
-    deadline: float,
+    budget: TimeBudget,
 ) -> list[ModelTuning]:
-    """Tune the best 2 models. `deadline` is a time.monotonic() value.
+    """Tune the best 2 models within the run's budget.
 
-    The first model may use half of the time left, the second model the rest.
-    Optuna checks the time only between trials, so a trial can end a little late.
+    Time for the end of the run is kept back first. Of the time left for tuning, the
+    first model may use half, the second model the rest.
     """
     chosen = top_models(results)
-    tunings = []
-    for position, default in enumerate(chosen):
-        left = deadline - time.monotonic()
-        budget = max(left / (len(chosen) - position), 0.0)
-        setting = (problem_type, metric, seed, n_classes, n_trials, budget)
-        tunings.append(_tune_one(default, X, y, folds, recipe, plan, *setting))
+    tunings = [
+        ModelTuning(model=r.model, trials=[_trial_from_result(1, {}, r)], stopped_by="")
+        for r in chosen
+    ]  # trial 1: the default setting, from Phase 3
+    _update_reserve(tunings, budget, folds)
+    for position, tuning in enumerate(tunings):
+        share = max((budget.left() - budget.reserve) / (len(tunings) - position), 0.0)
+        setting = (problem_type, metric, seed, n_classes, n_trials)
+        _tune_one(tuning, tunings, X, y, folds, recipe, plan, *setting, budget, share)
     return tunings
 
 
+def _update_reserve(tunings: list[ModelTuning], budget: TimeBudget, folds: list[Fold]) -> None:
+    """Keep enough time to finish whichever model wins: its best trial so far."""
+    budget.reserve = end_reserve([t.best().seconds for t in tunings], budget, folds)
+
+
 def _tune_one(
-    default: ModelResult,
+    tuning: ModelTuning,
+    tunings: list[ModelTuning],
     X: pd.DataFrame,
     y: pd.Series,
     folds: list[Fold],
@@ -173,31 +192,51 @@ def _tune_one(
     seed: int,
     n_classes: int,
     n_trials: int,
-    budget: float,
-) -> ModelTuning:
-    name = default.model
-    trials = [_trial_from_result(1, {}, default)]  # trial 1: the default setting
+    budget: TimeBudget,
+    share: float,
+) -> None:
+    name, trials = tuning.model, tuning.trials
+    model_end = budget.now() + share
+    check = time_check(budget, len(folds))
 
     def objective(trial: optuna.Trial) -> float:
         params = suggest(trial, name, problem_type)
-        result = train_one(
-            name, X, y, folds, recipe, plan, problem_type, metric, seed, n_classes, params
-        )
+        setting = (problem_type, metric, seed, n_classes, params)
+        result = train_one(name, X, y, folds, recipe, plan, *setting, keep_going=check)
         trials.append(_trial_from_result(len(trials) + 1, params, result))
+        _update_reserve(tunings, budget, folds)
         if result.status != "ok":
             raise _TrialFailed(result.error)
         return result.mean
 
-    if n_trials > 1 and budget > 0:
+    def room_for_next(study: optuna.Study, _trial) -> None:
+        if not _room_for_a_trial(trials, budget, model_end, len(folds)):
+            study.stop()
+
+    if n_trials > 1 and _room_for_a_trial(trials, budget, model_end, len(folds)):
         study = optuna.create_study(
             direction="maximize", sampler=optuna.samplers.TPESampler(seed=seed)
         )
-        study.optimize(objective, n_trials=n_trials - 1, timeout=budget, catch=(_TrialFailed,))
+        study.optimize(
+            objective,
+            n_trials=n_trials - 1,
+            timeout=share,
+            catch=(_TrialFailed,),
+            callbacks=[room_for_next],
+        )
     if len(trials) >= n_trials:
-        stopped_by = f"the limit of {n_trials} trials"
+        tuning.stopped_by = f"the limit of {n_trials} trials"
     else:
-        stopped_by = "the time limit"
-    return ModelTuning(model=name, trials=trials, stopped_by=stopped_by)
+        tuning.stopped_by = "the time limit"
+
+
+def _room_for_a_trial(trials: list[Trial], budget: TimeBudget, model_end: float, k: int) -> bool:
+    """A new trial may start if one as slow as the slowest so far fits in this model's
+    share of the time and, if it wins, the end of the run still fits too."""
+    slowest = max(t.seconds for t in trials)
+    if budget.now() + slowest > model_end:
+        return False
+    return budget.has_room(slowest, budget.end_cost(slowest, k))
 
 
 def _trial_from_result(number: int, params: dict, result: ModelResult) -> Trial:

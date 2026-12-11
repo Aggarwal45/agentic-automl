@@ -63,6 +63,14 @@ def predict_file(
     plan = CleaningPlan.model_validate(read_json(run_dir, "cleaning_plan.json"))
 
     raw = load_csv(path, max_mb=max_mb, max_rows=max_rows).data
+    cleaned = clean_new_rows(raw, plan, columns)
+    needed = columns["input_columns"]
+    values, chances = predict_codes(model, cleaned[needed], mapping.problem_type, threshold)
+    return add_predictions(raw, values, chances, mapping)
+
+
+def clean_new_rows(raw: pd.DataFrame, plan: CleaningPlan, columns: dict) -> pd.DataFrame:
+    """Clean new rows like the training rows. Never removes a row. `columns`: columns.json."""
     needed = columns["input_columns"]
     missing = [c for c in needed if c not in raw.columns]
     if missing:
@@ -76,9 +84,7 @@ def predict_file(
     if len(cleaned) != len(raw):  # predict mode never removes rows; this is a safety check
         raise PredictError("Cleaning changed the number of rows. No predictions were made.")
     _check_kinds(cleaned, columns["kinds"])
-
-    values, chances = predict_codes(model, cleaned[needed], mapping.problem_type, threshold)
-    return add_predictions(raw, values, chances, mapping)
+    return cleaned
 
 
 def _check_kinds(data: pd.DataFrame, kinds: dict[str, str]) -> None:
