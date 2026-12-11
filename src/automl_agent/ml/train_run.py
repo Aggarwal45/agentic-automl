@@ -103,7 +103,8 @@ def train_file(
 
     auto_drop_asked: for automatic benchmarks only. Every column the leakage checks
     marked "ask" is dropped without asking, and this is logged in leak_decisions.json.
-    budget: the time of a whole run (ml/run.py). Without it, the limit starts now.
+    budget: the time of a whole run (ml/run.py). Its clock starts after loading,
+    cleaning and the split, like AutoGluon's limit.
     """
     budget = budget or TimeBudget(time_limit_seconds)
     both = sorted(set(keep) & set(drop))
@@ -120,6 +121,7 @@ def train_file(
         split=split,
         split_column=split_column,
         artifacts_dir=artifacts_dir,
+        after_split=budget.restart,
     )
     run_dir, config = explored.run_dir, explored.config
     # Read back exactly what Phase 2 saved: the training rows and the folds.

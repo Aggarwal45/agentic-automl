@@ -2,6 +2,8 @@
 
 Everything is saved in one folder: eda.json with the numbers, and PNG plots. Plot
 files have neutral names (column_01.png), because column names are untrusted text.
+The numbers use every training row. For large data, the plots are drawn from a random
+sample of at most 50,000 training rows: they look the same and take much less time.
 """
 
 from pathlib import Path
@@ -19,6 +21,8 @@ from automl_agent.data.splitter import label  # noqa: E402
 from automl_agent.schemas import ProblemType  # noqa: E402
 
 MAX_COLUMN_PLOTS = 12
+MAX_PLOT_ROWS = 50_000
+PLOT_SAMPLE_SEED = 0  # the same sample every time: plots only, no model sees it
 TOP_CORRELATIONS = 10
 TOP_CATEGORIES = 10
 MAX_CLASSES_IN_PLOT = 5
@@ -38,6 +42,7 @@ class EdaSummary(BaseModel):
     target_correlations: list[dict]
     feature_pairs: list[dict]
     plots: dict[str, str]  # file name -> what it shows
+    plot_rows: int | None = None  # training rows the plots were drawn from
     warnings: list[str]
 
 
@@ -85,12 +90,21 @@ def run_eda(
         plots={},
         warnings=warnings,
     )
+    shown = plot_sample(train)
+    summary.plot_rows = len(shown)
     with plt.rc_context(PLOT_STYLE):
         summary.plots = _make_plots(
-            train, target, problem_type, summary, column_scores, features, out_dir
+            shown, target, problem_type, summary, column_scores, features, out_dir
         )
     (out_dir / "eda.json").write_text(summary.model_dump_json(indent=2), encoding="utf-8")
     return summary
+
+
+def plot_sample(train: pd.DataFrame) -> pd.DataFrame:
+    """All training rows, or a random sample of MAX_PLOT_ROWS of them for large data."""
+    if len(train) <= MAX_PLOT_ROWS:
+        return train
+    return train.sample(n=MAX_PLOT_ROWS, random_state=PLOT_SAMPLE_SEED)
 
 
 def _is_number(values: pd.Series) -> bool:

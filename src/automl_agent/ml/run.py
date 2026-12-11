@@ -66,6 +66,7 @@ class RunResult:
     threshold: Threshold
     problems: list[str]
     report: Path | None
+    clock_seconds: float = 0.0  # from the end of the split to the saved test scores
 
 
 def run_file(
@@ -87,8 +88,9 @@ def run_file(
     error groups, the threshold table, fairness, charts and the HTML report are skipped.
     All of them come after the test, so the scores are exactly the same.
 
-    The time limit is firm (ml/budget.py): training, tuning, the final fit and the test
-    end within it. The explanation and the report (full_report=True) come after it.
+    The time limit is firm (ml/budget.py). Its clock starts after loading, cleaning and
+    the split. The leakage checks, EDA, training, tuning, the final fit and the test end
+    within it. The explanation and the report (full_report=True) come after it.
     """
     budget = TimeBudget(time_limit_seconds)
     trained = train_file(
@@ -105,6 +107,7 @@ def run_file(
     train, folds = load_train(run_dir), load_folds(run_dir)
     _check_sensitive(sensitive, train, target)
     _save_start(trained, path, seed, time_limit_seconds, n_trials, list(sensitive))
+    _update_run(run_dir, seconds_before_clock=round(budget.before_start, 1))
 
     y = to_codes(train[target], trained.mapping)
     X = train[trained.recipe.input_columns]
@@ -137,13 +140,14 @@ def run_file(
     _update_run(run_dir, stage="saved")
 
     run_final_test(run_dir, list(sensitive))  # the test set is opened here, once
-    _update_run(run_dir, stage="tested")
+    clock_seconds = budget.used()
+    _update_run(run_dir, stage="tested", seconds_on_clock=round(clock_seconds, 1))
     if full_report:
         problems, report = finish_run(run_dir)
     else:
         problems, report = finish_scores_only(run_dir), None
     _update_run(run_dir, stage="done", finished_at=_now(), full_report=full_report)
-    return RunResult(run_dir, trained, tunings, winner, threshold, problems, report)
+    return RunResult(run_dir, trained, tunings, winner, threshold, problems, report, clock_seconds)
 
 
 def choose_threshold(oof: pd.DataFrame, y: pd.Series, task: TaskSpec) -> Threshold:

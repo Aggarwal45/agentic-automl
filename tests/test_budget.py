@@ -1,14 +1,18 @@
 """The firm time limit: a run ends within its limit plus 10%, like AutoGluon's."""
 
 import time
+from types import SimpleNamespace
 
 import pytest
 
+from automl_agent.data import explore as explore_module
 from automl_agent.data.splitter import load_folds, save_split
+from automl_agent.ml import budget as budget_module
 from automl_agent.ml import tuner
 from automl_agent.ml.budget import SAFETY_SECONDS, SAFETY_SHARE, TimeBudget
 from automl_agent.ml.pipeline import resolve_columns
 from automl_agent.ml.run import run_file
+from automl_agent.ml.train_run import train_file
 from automl_agent.ml.trainer import ModelResult, train_one
 from automl_agent.ml.tuner import tune_models
 from automl_agent.schemas import PipelinePlan, SplitConfig
@@ -171,3 +175,49 @@ def test_a_real_run_ends_within_its_limit_plus_ten_percent(tmp_path):
     assert seconds <= 1.1 * limit
     assert any(t.stopped_by == "the time limit" for t in result.tunings)
     assert (result.run_dir / "test" / "scores.json").exists()
+
+
+# ---------- the clock starts after loading, cleaning and the split ----------
+
+
+def test_restart_starts_the_clock_again():
+    clock = FakeClock()
+    budget = TimeBudget(60, clock=clock)
+    clock.now = 100  # loading, cleaning and the split took 100 s
+    budget.restart()
+    assert budget.used() == 0 and budget.left() == 60
+    assert budget.before_start == 100
+
+
+def test_loading_and_the_split_do_not_use_the_time_limit(tmp_path, monkeypatch):
+    """Loading a large file must not use up the limit: AutoGluon's starts after it too."""
+    offset = [0.0]
+    monkeypatch.setattr(
+        budget_module, "time", SimpleNamespace(monotonic=lambda: time.monotonic() + offset[0])
+    )
+    real_load = explore_module.load_and_clean
+
+    def slow_load(*args, **kwargs):
+        loaded = real_load(*args, **kwargs)
+        offset[0] += 1000  # as if loading and cleaning took 1,000 s: more than the limit
+        return loaded
+
+    monkeypatch.setattr(explore_module, "load_and_clean", slow_load)
+    csv = tmp_path / "churn.csv"
+    churn_data(n=300).to_csv(csv, index=False)
+    budget = TimeBudget(600)
+    trained = train_file(
+        csv,
+        "y",
+        seed=0,
+        max_mb=10,
+        max_rows=100_000,
+        time_limit_seconds=600,
+        plan=PipelinePlan(models=["linear", "random_forest"], rationale="t"),
+        positive_label=POSITIVE,
+        artifacts_dir=tmp_path,
+        budget=budget,
+    )
+    assert budget.before_start >= 1000
+    assert budget.used() < 600
+    assert all(r.status == "ok" for r in trained.results)  # nothing skipped for time

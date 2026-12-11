@@ -60,9 +60,11 @@ Average normalized score over datasets: 0.980
 
 ## Time
 
-Real seconds of each tool itself. Ours: the whole run (split, training, tuning,
-final fit, test). AutoGluon: its fit and predict steps, with starting Python and
-loading AutoGluon. AutoGluon's split uses our run's rows, so it is not counted.
+Real seconds of each tool itself. Ours (firm, from the split): from the end of the
+split to the saved test scores (leakage checks, EDA, training, tuning, final fit,
+test). AutoGluon: its fit and predict steps, with starting Python and loading
+AutoGluon. Loading, cleaning and the split are done once for both tools and are not
+counted for either.
 
 | tool | limit | runs | average real seconds | average share of the limit | longest | over limit + 10% |
 |---|---|---|---|---|---|---|
@@ -94,3 +96,8 @@ could start a new trial shortly before its deadline, and the winner's final fit 
 the test came on top, so these runs took up to 856 s. Their scores are kept as they were.
 Since then our limit is firm: training, tuning, the final fit and the test end within
 the limit. Our tool runs these datasets again in Phase 12.
+
+Note: our runs on credit_card_fraud, adult, otto, forest_cover, obesity, house_prices, bike_sharing (the second batch) had a firm limit whose clock started
+before loading the CSV, so loading, cleaning and the split were inside their limit
+and their tool seconds are the whole run. Since then our clock starts after the
+split, like AutoGluon's.

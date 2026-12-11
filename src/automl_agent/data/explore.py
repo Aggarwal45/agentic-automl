@@ -5,6 +5,7 @@ on the training rows only. The test set is never opened here.
 """
 
 import secrets
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -54,8 +55,12 @@ def explore_file(
     split_column: str | None = None,
     predict_file: str | Path | None = None,
     artifacts_dir: str | Path = "artifacts",
+    after_split: Callable[[], None] | None = None,
 ) -> ExploreResult:
-    """Run Phase 2 on one CSV file and save everything in a new run folder."""
+    """Run Phase 2 on one CSV file and save everything in a new run folder.
+
+    after_split is called right after the split is saved (a run's clock starts there).
+    """
     loaded, profile, cleaned = load_and_clean(path, target, max_mb=max_mb, max_rows=max_rows)
     data = cleaned.data
     warnings = _duplicates_without_ids(data, profile, target)
@@ -70,6 +75,8 @@ def explore_file(
         cleaned.plan.model_dump_json(indent=2), encoding="utf-8"
     )
     (run_dir / "profile.json").write_text(profile.model_dump_json(indent=2), encoding="utf-8")
+    if after_split is not None:
+        after_split()
 
     predict_columns = None
     if predict_file is not None:

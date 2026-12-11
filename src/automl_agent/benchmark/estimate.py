@@ -1,8 +1,11 @@
 """How long will a benchmark take on this computer? Printed before a long run.
 
-Our time limit is firm: loading, training, tuning, the final fit and the test end within
-it (at most 10% late). AutoGluon's run is its limit plus a part for starting, loading
-and predicting that grows with the rows, and it can end later, so "at most" adds 50%.
+Our time limit is firm: from the end of the split, the leakage checks, EDA, training,
+tuning, the final fit and the test end within it (at most 10% late). Loading, cleaning
+and the split come before it and grow with the rows (about 0.7 s per 1,000 rows, as
+measured on Credit Card Fraud). AutoGluon's run is its limit plus a part for starting,
+loading and predicting that grows with the rows, and it can end later, so "at most"
+adds 50%.
 When finished runs of the same dataset and tool exist, their real time is used instead.
 """
 
@@ -15,7 +18,7 @@ from automl_agent.benchmark.datasets import Dataset
 from automl_agent.benchmark.results import is_done, latest
 
 FIXED_SECONDS = {"ours": 0, "autogluon": 60}
-SECONDS_PER_1000_ROWS = {"ours": 0.0, "autogluon": 0.5}
+SECONDS_PER_1000_ROWS = {"ours": 0.7, "autogluon": 0.5}
 WORST_FACTOR = {"ours": 1.1, "autogluon": 1.5}
 
 

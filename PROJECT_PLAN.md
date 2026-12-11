@@ -1386,6 +1386,16 @@ Phase 5 made Kaggle submissions without the LLM. Repeat them here with version A
 
 This adds about 6 runs and 25 LLM calls.
 
+**AutoGluon with more time**
+
+Phase 5 gave AutoGluon 5 or 10 minutes per run. Show how its score changes with more time:
+
+1. Run AutoGluon (same preset, `best_quality`) with a **30-minute limit** on Telco, Credit Card Fraud and Otto, seed 1 only.
+2. Use the same split, rows, dropped columns and metric as its Phase 5 seed-1 run, so only the time changes.
+3. Put its 10-minute and 30-minute scores side by side, with our seed-1 score and the dummy. Do not change our tool because of these numbers.
+
+This adds 3 runs and about 1.6 hours. It needs no LLM calls.
+
 **Free limits:** 12 datasets × 3 seeds is 36 runs per version. With the target given and the report text skipped, A needs up to about 4 calls per run and B about 2. That is roughly 220 calls plus retries, and about 25 more for the Kaggle runs. Spread them over several days if your limit is low. The script must continue where it stopped.
 
 **Report**

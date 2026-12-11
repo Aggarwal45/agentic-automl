@@ -7,6 +7,10 @@ The run must end within its limit, like AutoGluon's. After tuning, the run still
 Steps 1 and 2 take about as long as one CV run of the winner plus one bigger fold, so
 time for them is kept back (the "reserve") before any new model or trial may start.
 A model that turns out slower than expected is stopped between two folds.
+
+The clock starts after loading, cleaning and the split (`restart`), like AutoGluon's
+limit, which starts with the cleaned training rows. The leakage checks, EDA, training,
+tuning, the final fit and the test are inside the limit.
 """
 
 import time
@@ -30,6 +34,13 @@ class TimeBudget:
         self.clock = clock
         self.started = self.now() if started is None else started
         self.reserve = 0.0  # time kept for the end of the run (see end_cost)
+        self.before_start = 0.0  # seconds before restart: loading, cleaning and the split
+
+    def restart(self) -> None:
+        """Start the clock now. Called once, right after the split is saved."""
+        now = self.now()
+        self.before_start += now - self.started
+        self.started = now
 
     def now(self) -> float:
         return self.clock() if self.clock else time.monotonic()

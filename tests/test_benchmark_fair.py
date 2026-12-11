@@ -261,8 +261,12 @@ def test_time_limit_rule():
 def test_real_seconds_of_both_tools_are_recorded(benchmark_run):
     rows = by_tool(benchmark_run["rows"])
     ours, ag = rows["ours"], rows["autogluon"]
-    assert ours["limit_kind"] == "firm"
-    assert ours["tool_seconds"] == ours["seconds"]  # the whole row is our run
+    assert ours["limit_kind"] == "firm, from the split"
+    # Our clock starts after loading, cleaning and the split, like AutoGluon's.
+    run = json.loads((Path(ours["run_dir"]) / "run.json").read_text(encoding="utf-8"))
+    assert ours["tool_seconds"] == run["seconds_on_clock"]
+    assert run["seconds_before_clock"] > 0
+    assert 0 < ours["tool_seconds"] < ours["seconds"]
     assert ag["limit_kind"] == "AutoGluon's own"
     assert 0 < ag["tool_seconds"] <= ag["seconds"]  # only its fit and predict steps
     for row in (ours, ag):

@@ -98,3 +98,15 @@ def test_group_split_marks_the_group_column(tmp_path):
     saved = json.loads((result.run_dir / "split.json").read_text(encoding="utf-8"))
     assert saved["not_features"] == ["customer"]
     assert "customer" not in result.leakage.single_column_scores
+
+
+def test_the_clock_hook_runs_right_after_the_split(orders_csv):
+    seen = {}
+
+    def after_split():
+        run = next((orders_csv.parent / "out" / "runs").iterdir())
+        seen["split"] = (run / "split.json").is_file() and (run / "train.parquet").is_file()
+        seen["leakage"] = (run / "leakage.json").exists()
+
+    explore(orders_csv, after_split=after_split)
+    assert seen == {"split": True, "leakage": False}  # before the leakage checks and EDA

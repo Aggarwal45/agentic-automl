@@ -7,6 +7,7 @@ from automl_agent.ml.features import (
     FeatureStep,
     MakeFeatures,
     TextToNumbers,
+    has_times,
     output_names,
     row_feature,
 )
@@ -88,3 +89,44 @@ def test_text_to_numbers_works_on_tiny_and_empty_text():
     assert TextToNumbers(n_components=10).fit_transform(many).shape == (20, 3)
     no_repeats = pd.Series(["alpha", "beta", None])
     assert TextToNumbers().fit_transform(no_repeats).shape == (3, 1)
+
+
+# ---------- the hour of a date that contains times ----------
+
+
+def test_has_times_sees_a_time_other_than_midnight():
+    assert has_times(pd.Series(pd.to_datetime(["2024-03-15 00:00", "2024-03-16 14:00"])))
+    assert not has_times(pd.Series(pd.to_datetime(["2024-03-15", "2024-03-16", None])))
+
+
+def test_date_parts_with_hour_adds_a_fifth_column():
+    dates = pd.DataFrame({"when": pd.to_datetime(["2024-03-15 17:30", None])})
+    step = FeatureStep(name="when", op="date_parts", inputs=["when"], with_hour=True)
+    out = MakeFeatures([step]).fit_transform(dates)
+    assert output_names(step) == [
+        "when_year",
+        "when_month",
+        "when_day",
+        "when_weekday",
+        "when_hour",
+    ]
+    assert out.loc[0, "when_hour"] == 17
+    assert np.isnan(out.loc[1, "when_hour"])
+
+
+def test_new_rows_get_the_hour_column_even_if_all_are_at_midnight():
+    """The choice is saved in the step, so fitting and predicting give the same columns."""
+    step = FeatureStep(name="when", op="date_parts", inputs=["when"], with_hour=True)
+    fitted = MakeFeatures([step]).fit(
+        pd.DataFrame({"when": pd.to_datetime(["2024-03-15 08:00", "2024-03-15 09:00"])})
+    )
+    new = fitted.transform(pd.DataFrame({"when": pd.to_datetime(["2024-04-01"])}))
+    assert new.loc[0, "when_hour"] == 0
+
+
+def test_a_step_saved_before_the_hour_feature_still_works():
+    step = FeatureStep(name="day", op="date_parts", inputs=["day"])
+    step.__dict__.pop("with_hour")  # what an older saved model looks like
+    out = MakeFeatures([step]).fit_transform(pd.DataFrame({"day": pd.to_datetime(["2024-03-15"])}))
+    assert output_names(step) == ["day_year", "day_month", "day_day", "day_weekday"]
+    assert "day_hour" not in out.columns

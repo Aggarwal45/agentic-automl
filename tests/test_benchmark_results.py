@@ -111,9 +111,10 @@ def test_estimate_without_and_with_history():
 
     first = found(empty)
     assert first.runs_left == 3  # ours seed 1, AutoGluon seeds 1 and 2
-    # Ours: the firm limit. AutoGluon: its limit plus starting, loading and predicting.
-    assert first.likely_seconds == 300 + 2 * (300 + 60 + 1)
-    assert first.worst_seconds == pytest.approx(300 * 1.1 + 2 * (300 + 60 + 1) * 1.5)
+    # Ours: loading, cleaning and the split (0.7 s per 1,000 rows), then the firm limit.
+    # AutoGluon: its limit plus starting, loading and predicting.
+    assert first.likely_seconds == pytest.approx((300 + 1.4) + 2 * (300 + 60 + 1))
+    assert first.worst_seconds == pytest.approx(301.4 * 1.1 + 2 * (300 + 60 + 1) * 1.5)
     history = pd.DataFrame(
         [
             {
@@ -215,3 +216,4 @@ def test_summary_shows_average_time_per_tool_and_the_soft_limit_note(tmp_path):
     text = markdown(rows)
     assert "a seed 1, ours: 856 s for a 600 s limit (soft (old))" in text
     assert "our runs on a (the first batch) used the old soft time limit" in text
+    assert "our runs on b (the second batch) had a firm limit whose clock started" in text

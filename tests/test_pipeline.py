@@ -144,3 +144,28 @@ def test_feature_selection_steps_fit(selection):
     )
     pipeline.fit(data[recipe.input_columns], data["y"])
     assert pipeline.named_steps["select"].get_support().sum() >= 1
+
+
+def test_a_date_with_times_also_gets_an_hour_feature():
+    data = table()
+    data["when"] = pd.date_range("2024-01-01", periods=len(data), freq="h")  # hourly
+    recipe = resolve_columns(plan(), data, "y", KINDS, {})
+    steps = {s.name: s for s in recipe.features}
+    assert steps["when"].with_hour and "when_hour" in recipe.rules
+    assert "hour" in recipe.excluded["when"]
+    # "day" has dates only: no hour column, as before.
+    assert not steps["day"].with_hour and "day_hour" not in recipe.rules
+    pipeline = build_pipeline(
+        recipe, plan(), LogisticRegression(max_iter=500), problem_type="binary", scale=True, seed=0
+    )
+    pipeline.fit(data[recipe.input_columns], data["y"])
+    names = pipeline.named_steps["features"].get_feature_names_out()
+    assert "when_hour" in names
+
+
+def test_a_planned_date_feature_gets_the_hour_too():
+    data = table()
+    data["when"] = pd.date_range("2024-01-01", periods=len(data), freq="h")
+    feature = {"name": "t", "op": "date_parts", "inputs": ["when"]}
+    recipe = resolve_columns(plan(new_features=[feature]), data, "y", KINDS, {})
+    assert "t_hour" in recipe.rules

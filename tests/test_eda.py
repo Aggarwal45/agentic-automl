@@ -4,7 +4,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from automl_agent.data.eda import MAX_COLUMN_PLOTS, run_eda
+from automl_agent.data import eda as eda_module
+from automl_agent.data.eda import MAX_COLUMN_PLOTS, plot_sample, run_eda
 from automl_agent.data.splitter import save_split, split_rows
 from automl_agent.schemas import SplitConfig
 
@@ -80,3 +81,26 @@ def test_regression_target_is_described(data, tmp_path):
     assert summary.class_balance is None
     assert summary.target["median"] == pytest.approx(data["y"].median(), rel=0.2)
     assert summary.outliers["price $x^2$"] > 0
+
+
+def test_large_data_is_plotted_from_a_sample_and_described_from_all_rows(
+    data, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(eda_module, "MAX_PLOT_ROWS", 100)  # stands for 50,000
+    result, summary = explore(data, tmp_path)
+    assert summary.plot_rows == 100
+    assert summary.rows == len(result.train)  # the numbers use every training row
+    saved = json.loads((tmp_path / "run" / "eda" / "eda.json").read_text(encoding="utf-8"))
+    assert saved["plot_rows"] == 100
+
+
+def test_the_plot_sample_is_the_same_every_time_and_small_data_is_kept(data, monkeypatch):
+    monkeypatch.setattr(eda_module, "MAX_PLOT_ROWS", 100)
+    first, second = plot_sample(data), plot_sample(data)
+    assert len(first) == 100 and first.index.equals(second.index)
+    small = data.head(80)
+    assert plot_sample(small) is small  # 80 rows: all of them
+
+
+def test_the_limit_is_50000_rows():
+    assert eda_module.MAX_PLOT_ROWS == 50_000

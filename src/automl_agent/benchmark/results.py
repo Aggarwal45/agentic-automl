@@ -18,7 +18,9 @@ RESULTS_FILE = Path("benchmarks/results/results.csv")
 LOCK_FILE = Path("artifacts/benchmark/benchmark.lock")
 
 OVER_LIMIT = 1.10  # a run that takes more than its limit plus 10% is flagged
-FIRM = "firm"  # ours: training, tuning, final fit and test end within the limit
+FIRM = "firm"  # ours, second batch: firm limit, clock started before loading the CSV
+# ours now: firm limit, clock started after loading, cleaning and the split, like AutoGluon
+FIRM_FROM_SPLIT = "firm, from the split"
 SOFT_OLD = "soft (old)"  # ours, first batch: tuning could end late, the final fit came on top
 AUTOGLUON_OWN = "AutoGluon's own"
 

@@ -10,7 +10,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from automl_agent.benchmark.results import OVER_LIMIT, SOFT_OLD
+from automl_agent.benchmark.results import FIRM, OVER_LIMIT, SOFT_OLD
 from automl_agent.benchmark.scoring import normalized
 from automl_agent.ml.metrics import NAMES, shown
 
@@ -221,14 +221,31 @@ def soft_limit_note(rows: pd.DataFrame) -> list[str]:
     ]
 
 
+def whole_run_note(rows: pd.DataFrame) -> list[str]:
+    newest = newest_rows(rows)
+    old = newest[(newest["tool"] == "ours") & (newest["limit_kind"] == FIRM)]
+    if old.empty:
+        return []
+    names = ", ".join(dict.fromkeys(old["dataset"]))
+    return [
+        "",
+        f"Note: our runs on {names} (the second batch) had a firm limit whose clock started",
+        "before loading the CSV, so loading, cleaning and the split were inside their limit",
+        "and their tool seconds are the whole run. Since then our clock starts after the",
+        "split, like AutoGluon's.",
+    ]
+
+
 def time_section(rows: pd.DataFrame) -> list[str]:
     late = late_runs(rows) or ["- none"]
     return [
         "## Time",
         "",
-        "Real seconds of each tool itself. Ours: the whole run (split, training, tuning,",
-        "final fit, test). AutoGluon: its fit and predict steps, with starting Python and",
-        "loading AutoGluon. AutoGluon's split uses our run's rows, so it is not counted.",
+        "Real seconds of each tool itself. Ours (firm, from the split): from the end of the",
+        "split to the saved test scores (leakage checks, EDA, training, tuning, final fit,",
+        "test). AutoGluon: its fit and predict steps, with starting Python and loading",
+        "AutoGluon. Loading, cleaning and the split are done once for both tools and are not",
+        "counted for either.",
         "",
         markdown_table(time_table(rows)),
         "",
@@ -237,6 +254,7 @@ def time_section(rows: pd.DataFrame) -> list[str]:
         *late,
         "",
         *soft_limit_note(rows),
+        *whole_run_note(rows),
     ]
 
 

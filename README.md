@@ -35,7 +35,8 @@ Options: `--problem-type binary|multiclass|regression` (guessed if not given),
 `--split random|stratified|group|time`, `--split-column` (for group and time splits),
 `--seed` (default `RANDOM_SEED`), `--predict-file` and `--out` (default `artifacts`).
 Each run gets its own folder in `artifacts/runs/`. The test set is saved in `locked/` and only
-`ml/evaluator.py` may open it, once per run.
+`ml/evaluator.py` may open it, once per run. EDA numbers use every training row; with more than
+50,000 training rows, the plots are drawn from a random sample of 50,000 of them.
 
 Train every model of a hand-written plan on the same CV folds and compare them (no LLM yet):
 
@@ -69,8 +70,13 @@ uv run automl run data/titanic.csv --target Survived --sensitive Sex --trials 30
 ```
 
 - The best 2 models by CV score (never the dummy) are tuned with Optuna on the same saved folds,
-  at most `--trials` trials each (default 30) or until 85% of the time limit. Trial 1 is the
+  at most `--trials` trials each (default 30) or until the time limit says stop. Trial 1 is the
   default setting, so tuning never looks worse than not tuning.
+- The time limit (`--max-minutes`) is firm and starts after loading, cleaning and the split,
+  like AutoGluon's. The leakage checks, EDA, training, tuning, the final fit and the test end
+  within it. `run.json` records `seconds_before_clock` and `seconds_on_clock`.
+- A date column becomes year, month, day and weekday, plus the hour when its training values
+  contain times (not only midnight). This is decided once, so new rows get the same columns.
 - The winner is chosen by CV score. If the top two are practically equal (the rule in section 6.4
   of `PROJECT_PLAN.md`), the faster one wins and the report says so.
 - Binary problems with the metric F1 or accuracy get a decision threshold, searched on
@@ -127,8 +133,9 @@ For each dataset and seed, both tools get the same cleaned training and test row
 dropped columns (IDs, the group column and leak columns), the same metric and the same time
 limit: 5 minutes under 20,000 rows, 10 minutes for larger datasets (`--minutes` sets another
 one). AutoGluon runs seeds 1, 2 and 3; our tool runs seed 1 (`--our-seed`), and its seeds 2 and 3
-are marked for Phase 12. Our time limit is firm: time is kept back for the final fit and the
-test, and a model or trial that would not fit is stopped between folds. Every row records the
+are marked for Phase 12. Our time limit is firm and starts after loading, cleaning and the
+split, like AutoGluon's: time is kept back for the final fit and the test, and a model or trial
+that would not fit is stopped between folds. Every row records the
 real seconds of the tool (`tool_seconds`) and flags runs more than 10% over the limit
 (`over_limit`). Before each dataset the free memory is checked; if it is too low, that dataset
 is skipped, the others go on, and the skipped ones are listed at the end (rows are never

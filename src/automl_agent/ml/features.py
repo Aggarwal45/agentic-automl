@@ -15,21 +15,42 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from automl_agent.data.splitter import label
 
 DATE_PARTS = ("year", "month", "day", "weekday")
+HOUR = "hour"  # added when the date column contains times, not only days
 
 
 class FeatureStep(BaseModel):
-    """One new feature: a NewFeature from the plan, or an automatic date feature."""
+    """One new feature: a NewFeature from the plan, or an automatic date feature.
+
+    with_hour (date_parts only) is decided once, from the training rows, when the recipe
+    is made. So every fold, the final model and predictions get the same columns.
+    """
 
     name: str
     op: str
     inputs: list[str]
+    with_hour: bool = False
+
+
+def has_hour(step: FeatureStep) -> bool:
+    # Models saved before the hour feature existed have no with_hour: they had no hour.
+    return getattr(step, "with_hour", False)
+
+
+def parts_of(step: FeatureStep) -> tuple[str, ...]:
+    return DATE_PARTS + (HOUR,) if has_hour(step) else DATE_PARTS
 
 
 def output_names(step: FeatureStep) -> list[str]:
-    """The columns a step adds. date_parts adds four, every other operation one."""
+    """The columns a step adds. date_parts adds four (five with the hour), others one."""
     if step.op == "date_parts":
-        return [f"{step.name}_{part}" for part in DATE_PARTS]
+        return [f"{step.name}_{part}" for part in parts_of(step)]
     return [step.name]
+
+
+def has_times(values: pd.Series) -> bool:
+    """True if at least one date has a time other than midnight (00:00:00)."""
+    dates = pd.to_datetime(values, errors="coerce").dropna()
+    return bool((dates != dates.dt.normalize()).any())
 
 
 # ---------- operations that look at one row at a time ----------
@@ -54,15 +75,17 @@ def row_feature(data: pd.DataFrame, op: str, inputs: list[str]) -> pd.Series:
     raise ValueError(f"unknown operation {op}")
 
 
-def date_parts(dates: pd.Series, name: str) -> pd.DataFrame:
+def date_parts(dates: pd.Series, name: str, with_hour: bool = False) -> pd.DataFrame:
     dates = pd.to_datetime(dates)
     parts = {
         "year": dates.dt.year,
         "month": dates.dt.month,
         "day": dates.dt.day,
         "weekday": dates.dt.day_of_week,
+        "hour": dates.dt.hour,
     }
-    return pd.DataFrame({f"{name}_{p}": parts[p].astype("float64") for p in DATE_PARTS})
+    chosen = DATE_PARTS + (HOUR,) if with_hour else DATE_PARTS
+    return pd.DataFrame({f"{name}_{p}": parts[p].astype("float64") for p in chosen})
 
 
 # ---------- the step that makes all new features ----------
@@ -92,7 +115,7 @@ class MakeFeatures(BaseEstimator, TransformerMixin):
         data = X.copy()
         for step in self.steps or []:
             if step.op == "date_parts":
-                parts = date_parts(data[step.inputs[0]], step.name)
+                parts = date_parts(data[step.inputs[0]], step.name, has_hour(step))
                 data = pd.concat([data, parts], axis=1)
             elif step.op == "group_mean":
                 means, overall = self.group_means_[step.name]

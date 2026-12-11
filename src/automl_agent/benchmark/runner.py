@@ -25,7 +25,7 @@ from automl_agent.benchmark.memory import (
 )
 from automl_agent.benchmark.results import (
     AUTOGLUON_OWN,
-    FIRM,
+    FIRM_FROM_SPLIT,
     RESULTS_FILE,
     BenchmarkLock,
     append_row,
@@ -204,8 +204,9 @@ def _base_row(dataset: Dataset, seed: int, tool: str, limit: float) -> dict:
 def run_ours(dataset: Dataset, seed: int, limit: float, settings: BenchmarkSettings) -> dict:
     row = _base_row(dataset, seed, "ours", limit)
     row.update(seed_setting=f"split and model seed {seed}", version=__version__)
-    row["limit_kind"] = FIRM
+    row["limit_kind"] = FIRM_FROM_SPLIT
     started = time.monotonic()
+    tool_seconds = None
     try:
         result = run_file(
             dataset.csv,
@@ -227,10 +228,13 @@ def run_ours(dataset: Dataset, seed: int, limit: float, settings: BenchmarkSetti
         )
         row.update(_our_results(dataset, result.run_dir, result.trained))
         row["status"] = "ok"
+        tool_seconds = result.clock_seconds  # from the split to the test, like AutoGluon
     except Exception as error:  # one failed run must not stop the benchmark
         row["error"] = _error(error)
         _save_traceback(settings, dataset, seed, "ours")
-    _finish_row(row, started, time.monotonic() - started)  # the run is our tool's time
+    if tool_seconds is None:  # a failed run: its whole time
+        tool_seconds = time.monotonic() - started
+    _finish_row(row, started, tool_seconds)
     return row
 
 

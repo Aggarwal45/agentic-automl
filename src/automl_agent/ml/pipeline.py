@@ -31,6 +31,7 @@ from automl_agent.ml.features import (
     FeatureStep,
     MakeFeatures,
     TextToNumbers,
+    has_times,
     output_names,
 )
 from automl_agent.schemas import ImputeRule, PipelinePlan, ProblemType
@@ -91,7 +92,7 @@ def resolve_columns(
         inputs.append(column)
     meaning = {c: column_kind(train[c], kinds.get(c)) for c in inputs}
 
-    features = [FeatureStep(name=f.name, op=f.op, inputs=f.inputs) for f in plan.new_features]
+    features = [_feature_step(f.name, f.op, f.inputs, train) for f in plan.new_features]
     planned_dates = {c for f in plan.new_features if f.op == "date_parts" for c in f.inputs}
     dropped = {d.column: d.reason for d in plan.drop}
     impute = {r.column: r for r in plan.impute}
@@ -106,8 +107,9 @@ def resolve_columns(
             excluded[column] = f"{missing:.0%} missing (more than 60%) and no impute rule"
         elif meaning[column] == "date":
             if column not in planned_dates:
-                features.append(FeatureStep(name=column, op="date_parts", inputs=[column]))
-            excluded[column] = "date: used as year, month, day and weekday"
+                features.append(_feature_step(column, "date_parts", [column], train))
+            hour = " and hour" if has_times(train[column]) else ""
+            excluded[column] = f"date: used as year, month, day, weekday{hour}"
         else:
             rules[column] = _column_rule(
                 train[column], meaning[column], impute.get(column), encode.get(column)
@@ -126,6 +128,12 @@ def resolve_columns(
     if not rules:
         raise PipelineError("No feature column remains. Check the plan's drop list.")
     return Recipe(input_columns=inputs, features=features, rules=rules, excluded=excluded)
+
+
+def _feature_step(name: str, op: str, inputs: list[str], train: pd.DataFrame) -> FeatureStep:
+    """A date gets an hour feature only if its training values contain times."""
+    with_hour = op == "date_parts" and inputs[0] in train and has_times(train[inputs[0]])
+    return FeatureStep(name=name, op=op, inputs=inputs, with_hour=with_hour)
 
 
 def column_kind(values: pd.Series, profile_kind: str | None) -> str:

@@ -496,6 +496,8 @@ def _show_split(console: Console, info) -> None:
 def _show_eda(console: Console, result: ExploreResult) -> None:
     eda = result.eda
     console.print(Text(f"EDA ({eda.made_from}, {eda.rows:,} rows)", style="bold"))
+    if eda.plot_rows is not None and eda.plot_rows < eda.rows:
+        console.print(Text(f"Plots drawn from a random sample of {eda.plot_rows:,} rows."))
     if eda.class_balance:
         counts = ", ".join(f"{c}: {n}" for c, n in eda.class_balance["counts"].items())
         console.print(Text(f"Classes: {counts}"))
