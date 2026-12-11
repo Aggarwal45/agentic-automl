@@ -1,4 +1,4 @@
-version: 1
+version: 2
 Task: work out what the user wants to predict from this table.
 
 - supported: false if the goal is not to predict one column of this table, for example
@@ -7,9 +7,13 @@ Task: work out what the user wants to predict from this table.
 - target: the column to predict, copied exactly from the profile.
 - problem_type: "binary" (exactly 2 classes), "multiclass" (3 or more classes) or
   "regression" (a number).
-- metric: binary: roc_auc, or average_precision when the class to find is rare, f1,
-  accuracy, log_loss. multiclass: f1_macro, accuracy, log_loss. regression: rmse, mae,
-  rmsle (only without negative values), r2.
+- metric: the usual one, unless the goal clearly asks for something else. Usual:
+  binary roc_auc (average_precision when the class to find is below 20% of the rows),
+  multiclass f1_macro, regression rmse. Others: binary f1, accuracy, log_loss;
+  multiclass accuracy, log_loss; regression mae, rmsle (no negative values), r2.
+  Example: "find as many churners as possible" may ask for f1 or average_precision.
+- metric_quote: only when the metric is not the usual one: copy the exact words of the
+  goal that ask for it. Otherwise null. Without such words, the usual metric is used.
 - positive_label: binary only: the class the user wants to find (for example the
   customers who leave), copied exactly from the samples. Otherwise null.
 - split: "stratified" for classes or "random" for numbers. "group" with split_column

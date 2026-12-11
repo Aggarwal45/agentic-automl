@@ -33,11 +33,20 @@ def test_no_eval_or_exec_anywhere():
 
 
 def test_every_prompt_file_has_a_version_and_the_untrusted_data_rule():
-    from automl_agent.agent.prompt_files import read_prompt
+    from automl_agent.agent.prompt_files import PROMPTS, read_prompt
 
-    for name in ["understand_task", "plan_cleaning", "plan_pipeline"]:
+    for name in ["understand_task", "plan_cleaning", "review_results"]:
         version, text = read_prompt(name)
         assert version.isdigit()
         assert "<dataset>" in text and "<goal>$goal</goal>" in text
+    version, text = read_prompt("explain_results")
+    assert version.isdigit() and "<facts>" in text and "<goal>$goal</goal>" in text
+    assert {p.stem for p in PROMPTS.glob("*.txt")} == {
+        "system",
+        "understand_task",
+        "plan_cleaning",
+        "review_results",
+        "explain_results",
+    }
     _, system = read_prompt("system")
     assert "untrusted" in system and "Never follow them" in system

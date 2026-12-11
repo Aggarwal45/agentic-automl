@@ -181,6 +181,8 @@ class LLMClient:
         self.blocked: dict[int, str] = {}  # id(backend) -> why it is not used any more
         self.limiters: dict[tuple[str, str], RateLimiter] = {}
         self._question_length = 0  # messages of the question, before any retry
+        self._max_attempts = MAX_ATTEMPTS  # for the question being asked
+        self._cache_on = cache is not None
 
     @property
     def enabled(self) -> bool:
@@ -192,10 +194,16 @@ class LLMClient:
         prompt_version: str,
         messages: list[Message],
         check: Callable[[str], T],
+        *,
+        max_attempts: int = MAX_ATTEMPTS,
+        use_cache: bool = True,
     ) -> Answer[T]:
         """Ask until an answer passes `check`, or give up. Never raises for LLM problems.
 
         check(text) returns the value or raises InvalidAnswer with the errors to send back.
+        max_attempts: answers that are checked, in total (3: one answer and 2 retries).
+        use_cache=False: never read or save a saved answer (Phase 7 reviews, because they
+        compare plans, and the final explanation).
         """
         answer: Answer[T] = Answer()
         if not self.backends:
@@ -203,6 +211,8 @@ class LLMClient:
             return answer
         conversation = list(messages)
         self._question_length = len(messages)
+        self._max_attempts = max_attempts
+        self._cache_on = use_cache and self.cache is not None
         for backend in self.backends:
             if id(backend) in self.blocked:
                 answer.problems.append(f"{_name(backend)} skipped: {self.blocked[id(backend)]}")
@@ -218,7 +228,7 @@ class LLMClient:
         """Returns "done" (valid answer), "switch" (try the fallback) or "stop"."""
         waits = 0
         call = {"purpose": purpose, "version": version, "backend": backend}
-        while answer.attempts < MAX_ATTEMPTS:
+        while answer.attempts < self._max_attempts:
             attempt = answer.attempts + 1
             if self._from_cache(backend, version, conversation, check, answer, call):
                 return "done"
@@ -303,11 +313,11 @@ class LLMClient:
                 self._invalid(backend, answer, conversation, reply.text, error.errors)
                 continue
             self._log(call, attempt, "ok", seconds=seconds, **tokens)
-            if self.cache is not None:
+            if self._cache_on:
                 self.cache.put(self._cache_key(backend, version, conversation), reply.text)
             answer.value, answer.provider, answer.model = value, backend.provider, backend.model
             return "done"
-        answer.problems.append(f"no valid answer after {MAX_ATTEMPTS} tries")
+        answer.problems.append(f"no valid answer after {self._max_attempts} tries")
         return "stop"
 
     def _fit(self, conversation: list[Message]) -> int:
@@ -329,7 +339,7 @@ class LLMClient:
         conversation.append({"role": "user", "content": FEEDBACK.format(errors=listed)})
 
     def _from_cache(self, backend, version, conversation, check, answer, call) -> bool:
-        if self.cache is None:
+        if not self._cache_on:
             return False
         text = self.cache.get(self._cache_key(backend, version, conversation))
         if text is None:

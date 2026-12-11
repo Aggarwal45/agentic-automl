@@ -1356,14 +1356,16 @@ List the deployment steps that I must click myself.
 
 **Compare three versions**
 
-| Version | LLM plan | Improvement loop |
+| Version | Rounds | Setting |
 |---|---|---|
-| A. Full agent | Yes | Yes |
-| B. One round | Yes | No |
-| C. No LLM | Default plan | No |
+| A. Full agent | Round 0 (default plan) plus up to 3 LLM rounds | `AGENT_MAX_LLM_ROUNDS=3` |
+| B. One round | Round 0 plus 1 LLM round | `AGENT_MAX_LLM_ROUNDS=1` |
+| C. No LLM | Round 0 only (default plan) | `AGENT_MAX_LLM_ROUNDS=0` |
 
-- A against B shows whether the **loop** helps.
-- B against C shows whether the **LLM plan** helps.
+All three versions start from the same round 0, and an LLM round is kept only if it beats the best plan by the rule in section 6.4. So no version can end with a worse CV score than C.
+
+- A against B shows whether **more rounds** help.
+- B against C shows whether **one LLM review** of the default plan helps.
 
 **Make it fair**
 

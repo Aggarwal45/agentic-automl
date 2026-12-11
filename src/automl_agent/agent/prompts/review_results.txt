@@ -1,0 +1,38 @@
+version: 2
+Task: review the results of the best plan so far and decide whether to change it.
+$task
+The metric is fixed by the confirmed task. You cannot change it.
+Every score below comes from $n_folds CV folds of the training rows. The test rows are
+locked; nobody has seen a test score.
+
+How a new plan is judged: our code applies your changes to the best plan and trains
+every model on the same folds. The new plan is kept only if its best model beats the
+best model of the best plan on these folds: the mean gain over the folds must be larger
+than its standard error. If it is not better, the agent stops and keeps the best plan.
+So change only what the numbers give a reason for.
+
+Useful reactions:
+- Train score far above CV score (a big gap): fewer features (drop noisy columns, or
+  selection "importance"), or target encoding instead of onehot for rare categories.
+- Train and CV scores both low: new ratio, difference or date features.
+- A rare class has a low recall: imbalance "class_weight".
+- Regression with a skewed target and large errors at high values: target_transform
+  "log1p".
+- A column that is important or carries meaning (for example names with titles, or
+  ticket groups): keep it. Dropping a column needs a clear reason from the numbers.
+- The linear model is about as good as boosting, or nothing clear is left to try:
+  action "stop".
+
+Answer with action "stop" and no changes, or action "revise" with 1 to 3 changes.
+Each change needs a reason that points to the numbers below. diagnosis: a few short
+sentences about what the numbers show. Copy numbers from the results; a number that is
+not in them is marked "not checked" in the decision log.
+
+<results>
+$results
+</results>
+<goal>$goal</goal>
+<dataset>
+$dataset
+</dataset>
+<schema>$schema</schema>

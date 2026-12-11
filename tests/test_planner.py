@@ -6,18 +6,15 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from automl_agent.agent.default_plan import column_named_in
+from automl_agent.agent.default_plan import column_named_in, quoted_from
 from automl_agent.agent.fake_llm import FakeBackend
 from automl_agent.agent.limits import estimate_messages
 from automl_agent.agent.llm_client import LLMClient
-from automl_agent.agent.planner import DECISIONS_FILE, Planner, PlanningError
+from automl_agent.agent.planner import Planner, PlanningError
 from automl_agent.data.cleaner import default_cleaning_plan
 from automl_agent.data.loader import load_csv
 from automl_agent.data.profiler import profile_dataframe
-from automl_agent.data.splitter import TEST_FILE, load_train
-from automl_agent.ml.train_run import DEFAULT_PLAN, PlanContext, train_file
-from automl_agent.schemas import PipelinePlan, TaskSpec
-from tests.conftest import POSITIVE, STRANGE_COLUMN, churn_data
+from tests.conftest import POSITIVE, churn_data
 
 MAX_INPUT = 5000
 
@@ -204,104 +201,63 @@ def test_bad_cleaning_answers_give_the_default_plan(churn):
     assert planner.decisions[0].source == "default"
 
 
-# ---------- plan_pipeline (training rows only) ----------
+# ---------- the metric rule: the usual metric unless the goal asks for another ----------
+
+ASKS = "find as many leavers as possible"
 
 
-@pytest.fixture
-def context(tmp_path) -> PlanContext:
-    train = churn_data(120)
-    task = TaskSpec(
-        supported=True,
-        problem_type="binary",
-        target="y",
-        positive_label=POSITIVE,
-        metric="roc_auc",
-        split="stratified",
-        confidence=1,
-        reason="test",
-    )
-    kinds = {
-        "customer_id": "category",
-        "x": "number",
-        "city": "category",
-        STRANGE_COLUMN: "category",
-    }
-    return PlanContext(tmp_path, train, task, kinds, {"customer_id": "ID column"}, [])
+def test_another_metric_without_words_from_the_goal_gives_the_usual_metric(churn):
+    planner, _ = planner_with(task_json(metric="accuracy"))
+    task = planner.understand(churn[1], churn[0])
+    assert task.metric == "roc_auc" and task.metric_quote is None
+    assert planner.decisions[0].problems == [
+        "The LLM chose the metric accuracy, but no words of the goal ask for it, so the "
+        "usual metric roc_auc is used."
+    ]
 
 
-GOOD_PLAN = {"models": ["linear", "lightgbm"], "rationale": "simple start"}
+def test_another_metric_is_kept_when_the_llm_quotes_the_goal(churn):
+    goal = f"Please, {ASKS.upper()}!"
+    planner, _ = planner_with(task_json(metric="f1", metric_quote=f'"{ASKS}"'), goal=goal)
+    task = planner.understand(churn[1], churn[0])
+    assert task.metric == "f1" and task.metric_quote == f'"{ASKS}"'
+    assert planner.decisions[0].problems == []
 
 
-def test_invented_columns_the_target_and_id_columns_are_rejected(context):
-    invented = GOOD_PLAN | {"encode": [{"column": "income", "method": "onehot"}]}
-    uses_target = GOOD_PLAN | {"new_features": [{"name": "t", "op": "log1p", "inputs": ["y"]}]}
-    uses_id = GOOD_PLAN | {"encode": [{"column": "customer_id", "method": "target"}]}
-    planner, fake = planner_with(json.dumps(invented), json.dumps(uses_target), json.dumps(uses_id))
-    plan = planner.pipeline_plan(context)
-    feedback = [r[-1]["content"] for r in fake.requests[1:]]
-    assert "encode: column 'income' does not exist" in feedback[0]
-    assert "new_features: the target 'y' cannot be used" in feedback[1]
-    assert plan == DEFAULT_PLAN  # the third answer was bad too
-    assert "customer_id" in planner.decisions[0].problems[-2]
+def test_an_invented_quote_gives_the_usual_metric(churn):
+    planner, _ = planner_with(task_json(metric="f1", metric_quote=ASKS))  # not in this goal
+    task = planner.understand(churn[1], churn[0])
+    assert task.metric == "roc_auc"
+    assert f"the quote '{ASKS}' is not in the goal" in planner.decisions[0].problems[0]
 
 
-def test_a_valid_pipeline_plan_is_used_and_decisions_are_saved(context):
-    planner, fake = planner_with(json.dumps(GOOD_PLAN))
-    plan = planner.plan_maker()(context)
-    assert plan == PipelinePlan(**GOOD_PLAN)
-    saved = json.loads((context.run_dir / DECISIONS_FILE).read_text(encoding="utf-8"))
-    assert saved["decisions"][0]["source"] == "fake"
-    prompt = fake.requests[0][1]["content"]
-    assert "never use: ID column" in prompt
-    assert "120 training rows" in prompt
+def test_the_usual_metric_needs_no_quote(churn):
+    planner, _ = planner_with(task_json(metric="roc_auc", metric_quote="who will leave"))
+    task = planner.understand(churn[1], churn[0])
+    assert task.metric == "roc_auc" and task.metric_quote is None
 
 
-def test_a_plan_file_from_the_user_skips_the_llm(context):
-    planner, fake = planner_with()
-    user = PipelinePlan(models=["linear"], rationale="mine")
-    assert planner.plan_maker(user)(context) == user
-    assert fake.requests == []
-    assert planner.decisions[0].source == "user"
+def test_a_rare_class_makes_average_precision_the_usual_metric(churn):
+    data, profile = churn
+    data = data.copy()
+    rare = data["y"] == POSITIVE
+    data = pd.concat([data[~rare], data[rare].head(10)], ignore_index=True)  # 10 positives
+    profile = profile_dataframe(data)
+    planner, _ = planner_with(task_json(metric="roc_auc"))
+    assert planner.understand(profile, data).metric == "average_precision"
 
 
-def test_plan_pipeline_sees_only_training_rows(tmp_path):
-    data = churn_data(300)
-    data.loc[7, "x"] = 99999.0  # one extreme value: in train or in test after the split
-    csv = tmp_path / "churn.csv"
-    data.to_csv(csv, index=False)
-    planner, fake = planner_with(json.dumps(GOOD_PLAN))
-    result = train_file(
-        csv,
-        "y",
-        seed=0,
-        max_mb=10,
-        max_rows=10_000,
-        time_limit_seconds=300,
-        positive_label=POSITIVE,
-        plan_maker=planner.plan_maker(),
-        artifacts_dir=tmp_path / "out",
-    )
-    assert len(fake.requests) == 1
-    prompt = fake.prompts()
-    train = load_train(result.run_dir)
-    test = pd.read_parquet(result.run_dir / TEST_FILE)
-    assert f"{len(train)} training rows" in prompt
-    assert str(len(test)) not in prompt.split("training rows")[0]
-    assert f"max {train['x'].max():.4g}" in prompt
-    if 99999.0 in set(test["x"]):
-        assert "1e+05" not in prompt
-    share = (train["y"] == POSITIVE).mean()
-    assert f"{share:.1%}" in prompt
-    assert result.plan == PipelinePlan(**GOOD_PLAN)
-    assert (result.run_dir / DECISIONS_FILE).is_file()
-
-
-def test_onehot_on_a_column_with_many_values_is_sent_back(context):
-    context.train["ticket"] = [f"T{i}" for i in range(len(context.train))]
-    context.kinds["ticket"] = "category"
-    onehot = GOOD_PLAN | {"encode": [{"column": "ticket", "method": "onehot"}]}
-    target = GOOD_PLAN | {"encode": [{"column": "ticket", "method": "target"}]}
-    planner, fake = planner_with(json.dumps(onehot), json.dumps(target))
-    plan = planner.pipeline_plan(context)
-    assert plan.encode[0].method == "target"
-    assert "onehot on 'ticket' is not allowed: it has 120 different values" in last_feedback(fake)
+@pytest.mark.parametrize(
+    ("quote", "found"),
+    [
+        (ASKS, True),
+        ("as many leavers", True),
+        ("leavers as possible.", True),
+        ("many leaver", False),  # not whole words
+        ("as", False),  # no real word
+        ("", False),
+        (None, False),
+    ],
+)
+def test_a_quote_must_be_whole_words_of_the_goal(quote, found):
+    assert quoted_from(quote, f"Please {ASKS}") is found

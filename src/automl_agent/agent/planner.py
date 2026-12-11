@@ -1,8 +1,10 @@
-"""The three planning tasks of Phase 6. The LLM returns JSON; our code checks it.
+"""The planning tasks of Phase 6. The LLM returns JSON; our code checks it.
 
 understand_task -> TaskSpec        (before the split: whole-file profile, masked)
 plan_cleaning   -> CleaningPlan    (before the split: whole-file profile, masked)
-plan_pipeline   -> PipelinePlan    (after the split: training rows only)
+
+The pipeline plan is not asked for here: Phase 7 always trains the default plan first
+(round 0), and the agent loop (agent/loop.py) asks the LLM to improve it.
 
 Every answer is checked with Pydantic and then against the real data. Errors go back
 to the LLM (at most 2 retries). If there is still no valid answer, the built-in default
@@ -15,16 +17,13 @@ from pathlib import Path
 import pandas as pd
 from pydantic import BaseModel
 
-from automl_agent.agent.default_plan import default_task
+from automl_agent.agent.default_plan import default_task, metric_rule
 from automl_agent.agent.llm_base import InvalidAnswer
 from automl_agent.agent.llm_client import Answer, LLMClient, parse_json
 from automl_agent.agent.profile_text import (
-    NEVER_USE,
     compact_profile,
     lines_from_profile,
-    lines_from_train,
     quote,
-    sample_text,
 )
 from automl_agent.agent.prompt_files import (
     build_messages,
@@ -36,13 +35,11 @@ from automl_agent.agent.prompt_files import (
 from automl_agent.agent.validator import check_task_against_data
 from automl_agent.data.cleaner import clean, default_cleaning_plan
 from automl_agent.data.profiler import DatasetProfile
-from automl_agent.ml.train_run import DEFAULT_PLAN, PlanContext, plan_problems
-from automl_agent.schemas import CleaningPlan, PipelinePlan, TaskSpec
+from automl_agent.schemas import CleaningPlan, TaskSpec
 
 DECISIONS_FILE = "llm_decisions.json"
 MAX_PROBLEM_LENGTH = 300
 MAX_ROWS_REMOVED = 0.5  # a cleaning plan may not remove half of the rows
-SHOWN_CLASSES = 10
 
 
 class PlanningError(ValueError):
@@ -52,7 +49,7 @@ class PlanningError(ValueError):
 class Decision(BaseModel):
     """Who made one decision, and what went wrong on the way."""
 
-    step: str  # understand_task, plan_cleaning or plan_pipeline
+    step: str  # understand_task or plan_cleaning
     source: str  # the provider (gemini, groq, ...), "default" or "user"
     model: str | None = None
     prompt_version: str | None = None
@@ -85,7 +82,10 @@ class Planner:
         header = [f"{profile.rows} rows, {profile.n_columns} columns. One line per column:"]
         answer = self._ask(name, lines_from_profile(profile), header, parts, check)
         if answer.value is not None:
-            return answer.value
+            task, note = metric_rule(answer.value, self.goal, profile, data)
+            if note:
+                self.decisions[-1].problems.append(note)
+            return task
         task = default_task(self.goal, profile, data)
         if task is None:
             self.decisions[-1].problems.append("no column of the table is named in the goal")
@@ -130,43 +130,6 @@ class Planner:
     def user_cleaning_plan(self) -> None:
         self.decisions.append(Decision(step="plan_cleaning", source="user"))
 
-    # ---------- 3. the pipeline plan (training rows only) ----------
-
-    def pipeline_plan(self, context: PlanContext) -> PipelinePlan:
-        name = "plan_pipeline"
-        task, train = context.task, context.train
-
-        def check(text: str) -> PipelinePlan:
-            plan = parse_json(text, PipelinePlan)
-            errors = plan_problems(plan, task, train, context.kinds, context.forbidden)
-            if errors:
-                raise InvalidAnswer(errors)
-            return plan
-
-        notes = {c: f"{NEVER_USE}: {why}" for c, why in context.forbidden.items()}
-        for column in context.kept:
-            notes[column] = "kept by the user, although it may give away the answer"
-        features = train.drop(columns=[task.target])
-        lines = lines_from_train(features, context.kinds, notes)
-        parts = {"goal": self.goal, "schema": schema_text(PipelinePlan), "task": task_text(context)}
-        header = [f"{len(train)} training rows. The test rows are locked and not described."]
-        answer = self._ask(name, lines, header, parts, check)
-        return answer.value if answer.value is not None else DEFAULT_PLAN
-
-    def plan_maker(self, user_plan: PipelinePlan | None = None):
-        """The callback for train_file: makes the plan, then saves all decisions."""
-
-        def make(context: PlanContext) -> PipelinePlan:
-            if user_plan is not None:
-                self.decisions.append(Decision(step="plan_pipeline", source="user"))
-                plan = user_plan
-            else:
-                plan = self.pipeline_plan(context)
-            self.save(context.run_dir)
-            return plan
-
-        return make
-
     # ---------- shared ----------
 
     def _ask(self, name: str, lines, header: list[str], parts: dict, check) -> Answer:
@@ -194,24 +157,6 @@ class Planner:
             "decisions": [d.model_dump() for d in self.decisions],
         }
         (Path(run_dir) / DECISIONS_FILE).write_text(json.dumps(data, indent=2), encoding="utf-8")
-
-
-def task_text(context: PlanContext) -> str:
-    """The task and the target, from the training rows only."""
-    task, y = context.task, context.train[context.task.target]
-    lines = [
-        f"Target: {quote(task.target)}, problem type: {task.problem_type}, metric: {task.metric}."
-    ]
-    if task.problem_type == "regression":
-        lines.append(
-            f"Target in the training rows: min {y.min():.4g}, median {y.median():.4g}, "
-            f"max {y.max():.4g}, skew {y.skew():.2f}."
-        )
-    else:
-        shares = y.value_counts(normalize=True).head(SHOWN_CLASSES)
-        classes = ", ".join(f"{quote(sample_text(c))} {s:.1%}" for c, s in shares.items())
-        lines.append(f"Classes in the training rows: {classes}.")
-    return "\n".join(lines)
 
 
 def _safe_json(text: str) -> str:

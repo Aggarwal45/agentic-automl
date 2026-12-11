@@ -88,6 +88,9 @@ class RunBudget:
             )
         return None
 
+    def calls_left(self) -> int:
+        return max(self.max_calls - self.calls, 0)
+
     def add_call(self) -> None:
         self.calls += 1
 

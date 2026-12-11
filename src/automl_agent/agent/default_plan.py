@@ -2,6 +2,8 @@
 
 - Task: the column whose name appears in the goal, with a guessed problem type and the
   usual metric. If no column is named, the user must give --target.
+- Metric: the usual one from Phase 3 (ml/metrics.default_metric), unless the goal's own
+  words ask for another one (metric_rule).
 - Cleaning plan: data/cleaner.default_cleaning_plan.
 - Pipeline plan: ml/train_run.DEFAULT_PLAN (automatic settings, all models).
 """
@@ -38,8 +40,7 @@ def default_task(goal: str, profile: DatasetProfile, data: pd.DataFrame) -> Task
     target = column_named_in(goal, usable)
     if target is None:
         return None
-    cleaned = clean(data, default_cleaning_plan(profile), mode="train", target=target).data
-    y = cleaned[target].dropna()
+    y = cleaned_target(target, profile, data)
     problem_type = guess_problem_type(y)
     return TaskSpec(
         supported=True,
@@ -50,3 +51,49 @@ def default_task(goal: str, profile: DatasetProfile, data: pd.DataFrame) -> Task
         confidence=DEFAULT_CONFIDENCE,
         reason=f"Chosen by simple rules: the column '{target}' is named in the goal."[:500],
     )
+
+
+def cleaned_target(target: str, profile: DatasetProfile, data: pd.DataFrame) -> pd.Series:
+    cleaned = clean(data, default_cleaning_plan(profile), mode="train", target=target).data
+    return cleaned[target].dropna()
+
+
+# ---------- the metric rule ----------
+
+
+def goal_words(text: str) -> str:
+    """Only the words: lower case, without punctuation or quote marks."""
+    return " ".join(re.findall(r"\w+", text.casefold()))
+
+
+def quoted_from(quote: str | None, goal: str) -> bool:
+    """True if the quote is really a part of the goal (whole words, any case)."""
+    found = goal_words(quote or "")
+    if not re.search(r"[^\W\d_]{3}", found):  # at least one real word
+        return False
+    return f" {found} " in f" {goal_words(goal)} "
+
+
+def metric_rule(
+    task: TaskSpec, goal: str, profile: DatasetProfile, data: pd.DataFrame
+) -> tuple[TaskSpec, str | None]:
+    """The usual metric, unless the LLM quoted the words of the goal that ask for another.
+
+    Returns the task to use and, when the LLM's metric was replaced, a note that says why.
+    """
+    if not task.supported:
+        return task, None
+    usual = default_metric(task.problem_type, cleaned_target(task.target, profile, data))
+    if task.metric == usual:
+        return task.model_copy(update={"metric_quote": None}), None
+    if quoted_from(task.metric_quote, goal):
+        return task, None
+    why = (
+        f"the quote '{task.metric_quote}' is not in the goal"
+        if task.metric_quote
+        else "no words of the goal ask for it"
+    )
+    note = (
+        f"The LLM chose the metric {task.metric}, but {why}, so the usual metric {usual} is used."
+    )
+    return task.model_copy(update={"metric": usual, "metric_quote": None}), note

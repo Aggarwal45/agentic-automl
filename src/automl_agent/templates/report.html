@@ -51,6 +51,9 @@
   <p>The test scores are not available (see the problems above).</p>
   {% endif %}
   <p>{{ metric_sentence }}</p>
+  {% if summary %}
+  <p><strong>In short</strong> <span class="muted">({{ summary.who }})</span>: {{ summary.text }}</p>
+  {% endif %}
 </div>
 
 <!-- 2. Test -->
@@ -271,6 +274,33 @@ groups of the test rows. Small groups give unreliable numbers.</p>
   <tr><td>{{ r.step }}</td><td>{{ r.who }}</td><td class="num">{{ r.attempts }}</td><td>{% for p in r.problems %}<div class="note">{{ p }}</div>{% endfor %}</td></tr>
   {% endfor %}
 </table>
+{% endif %}
+
+{% if agent %}
+<h3>How the agent improved the plan</h3>
+<p>Round 0 is the {{ agent.first }}, trained without the LLM. In each later round the LLM read the
+results of the best plan on the training rows (never a test score) and asked for changes, each with a
+reason. A new plan was kept only if its best model beat the best plan's best model on the same
+{{ steps.n_folds }} folds by more than the normal ups and downs between folds. The metric ({{ metric_name }})
+was fixed by the task and could not be changed.</p>
+<table>
+  <tr><th class="num">Round</th><th>Made by</th><th>What changed, and why</th><th>Best model</th>
+      <th class="num">CV {{ metric_name }}</th><th class="num">Gain</th><th class="num">Needed</th><th>Kept</th></tr>
+  {% for r in agent.rounds %}
+  <tr{% if r.number == agent.best_round %} class="winner"{% endif %}>
+    <td class="num">{{ r.number }}</td><td>{{ r.made_by }}</td>
+    <td>{% if r.diagnosis %}<div class="muted">{{ r.diagnosis }}</div>{% endif %}
+        {% for c in r.changes %}<div>{{ c.what }}: {{ c.why }}</div>{% else %}-{% endfor %}</td>
+    <td>{{ r.best_model or "-" }}</td>
+    <td class="num">{% if r.score is not none %}{{ "%.4f"|format(r.score) }}{% else %}-{% endif %}</td>
+    <td class="num">{% if r.gain is not none %}{{ "%+.4f"|format(r.gain) }}{% else %}-{% endif %}</td>
+    <td class="num">{% if r.needed is not none %}{{ "%.4f"|format(r.needed) }}{% else %}-{% endif %}</td>
+    <td>{% if r.kept %}yes{% else %}no{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table>
+<p>The agent stopped because: {{ agent.stop_reason }} The best plan is round {{ agent.best_round }};
+the rest of this report uses it.</p>
 {% endif %}
 
 {% if steps.cleaning %}

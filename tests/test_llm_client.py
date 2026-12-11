@@ -387,3 +387,23 @@ def test_a_minute_limit_is_not_remembered_for_the_next_question():
     client = make_client(main, backup)
     assert client.ask("first", "1", MESSAGES, check).provider == "groq"
     assert client.ask("second", "1", MESSAGES, check).provider == "gemini"
+
+
+def test_a_question_can_turn_the_cache_off(tmp_path):
+    """Phase 7: reviews compare plans, so they never read or save a saved answer."""
+    cache = AnswerCache(tmp_path / "cache")
+    make_client(FakeBackend([GOOD]), cache=cache).ask("t", "1", MESSAGES, check)
+    fresh = FakeBackend(['{"answer": 8}'])
+    answer = make_client(fresh, cache=cache).ask("t", "1", MESSAGES, check, use_cache=False)
+    assert answer.value == Small(answer=8) and not answer.from_cache
+    assert len(fresh.requests) == 1
+    assert len(list((tmp_path / "cache").glob("*.json"))) == 1  # the new answer was not saved
+    again = make_client(FakeBackend([]), cache=cache).ask("t", "1", MESSAGES, check)
+    assert again.value == Small(answer=7)  # the cache is used as before when it is on
+
+
+def test_a_question_can_allow_fewer_answers():
+    fake = FakeBackend(["bad", "bad", GOOD])
+    answer = make_client(fake).ask("t", "1", MESSAGES, check, max_attempts=2)
+    assert answer.value is None and len(fake.requests) == 2
+    assert "no valid answer after 2 tries" in answer.problems[-1]

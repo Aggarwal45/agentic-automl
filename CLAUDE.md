@@ -24,4 +24,4 @@ Work on one phase only. Do not start the next phase without being asked.
 - Every bug fix gets a test
 
 ## Current phase
-Phase 6
+Phase 7

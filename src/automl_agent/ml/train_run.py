@@ -21,13 +21,13 @@ from automl_agent.agent.validator import (
     validate_plan,
 )
 from automl_agent.data.explore import ExploreResult, explore_file
-from automl_agent.data.splitter import load_folds, load_train
+from automl_agent.data.splitter import Fold, load_folds, load_train
 from automl_agent.ml.budget import TimeBudget
 from automl_agent.ml.metrics import NAMES, MetricError, check_metric, default_metric
 from automl_agent.ml.models import ALL_MODELS
 from automl_agent.ml.pipeline import PipelineError, Recipe, column_kind, resolve_columns
 from automl_agent.ml.target import PositiveLabelNeeded, TargetError, TargetMapping, encode_target
-from automl_agent.ml.trainer import ModelResult, train_models
+from automl_agent.ml.trainer import ModelResult, best_finished, end_reserve, train_models
 from automl_agent.schemas import CleaningPlan, PipelinePlan, ProblemType, SplitType, TaskSpec
 
 DEFAULT_PLAN = PipelinePlan(
@@ -57,17 +57,40 @@ class DecisionsNeeded(TrainError):
 
 @dataclass
 class PlanContext:
-    """What a plan maker (Phase 6: the LLM planner) may look at. Training rows only."""
+    """What the agent loop (Phase 7) may look at. Training rows only."""
 
     run_dir: Path
     train: pd.DataFrame  # the training rows; the test set stays locked
+    y: pd.Series  # the encoded target of the training rows
+    folds: list[Fold]  # the saved folds: every plan is trained on these
     task: TaskSpec
+    classes: list[str]  # class names by code; empty for regression
     kinds: dict[str, str]  # column -> number, date, text or category
+    profile_kinds: dict[str, str]  # column meanings from the profile (id, date, ...)
     forbidden: dict[str, str]  # column -> why a model must never use it
     kept: list[str]  # leak suspects the user chose to keep
+    seed: int
+    budget: TimeBudget
 
 
-PlanMaker = Callable[[PlanContext], PipelinePlan]
+@dataclass
+class PlanResult:
+    """One plan trained on the saved folds."""
+
+    plan: PipelinePlan
+    recipe: Recipe
+    results: list[ModelResult]
+    seconds: float
+
+    def best(self) -> ModelResult | None:
+        """The model with the best mean CV score, without the dummy baseline."""
+        found = best_finished(self.results, 1)
+        return found[0] if found else None
+
+
+PlanTrainer = Callable[[PipelinePlan], PlanResult]
+# Phase 7: gets round 0 and a way to train other plans; returns the best round.
+Improver = Callable[[PlanContext, PlanResult, PlanTrainer], PlanResult]
 
 
 @dataclass
@@ -128,7 +151,7 @@ def train_file(
     artifacts_dir: str | Path = "artifacts",
     budget: TimeBudget | None = None,
     cleaning_plan: CleaningPlan | None = None,
-    plan_maker: PlanMaker | None = None,
+    improve: Improver | None = None,
     run_id: str | None = None,
     task_reason: str = "Set by the user on the command line.",
     task_confidence: float = 1.0,
@@ -139,8 +162,8 @@ def train_file(
     marked "ask" is dropped without asking, and this is logged in leak_decisions.json.
     budget: the time of a whole run (ml/run.py). Its clock starts after loading,
     cleaning and the split, like AutoGluon's limit.
-    plan_maker (Phase 6): makes the plan from the training rows, after the leak
-    decisions, just before training. It is not called when `plan` is given.
+    improve (Phase 7): the agent loop. It gets the first plan's results (round 0) and
+    may train other plans on the same folds. It returns the best one, which is saved.
     """
     budget = budget or TimeBudget(time_limit_seconds)
     both = sorted(set(keep) & set(drop))
@@ -195,37 +218,59 @@ def train_file(
         reason=task_reason,
     )
     kinds = {c: column_kind(train[c], profile_kinds.get(c)) for c in train.columns if c != target}
-    if plan is None and plan_maker is not None:
-        plan = plan_maker(PlanContext(run_dir, train, task, kinds, dict(forbidden), sorted(keep)))
-    plan = plan or DEFAULT_PLAN
-    _check_plan(plan, task, train, kinds, forbidden)
-    try:
-        recipe = resolve_columns(plan, train, target, profile_kinds, forbidden)
-    except PipelineError as error:
-        raise TrainError(str(error)) from None
 
-    results = train_models(
-        train,
-        y,
-        folds,
-        recipe,
-        plan,
-        problem_type=config.problem_type,
-        metric=metric,
-        seed=seed,
-        started=budget.started,
-        time_limit_seconds=time_limit_seconds,
-        n_classes=len(mapping.classes),
-        budget=budget,
-    )
+    def train_plan(plan: PipelinePlan) -> PlanResult:
+        """Check one plan, then train all its models on the saved folds."""
+        _check_plan(plan, task, train, kinds, forbidden)
+        try:
+            recipe = resolve_columns(plan, train, target, profile_kinds, forbidden)
+        except PipelineError as error:
+            raise TrainError(str(error)) from None
+        started = budget.now()
+        results = train_models(
+            train,
+            y,
+            folds,
+            recipe,
+            plan,
+            problem_type=config.problem_type,
+            metric=metric,
+            seed=seed,
+            started=budget.started,
+            time_limit_seconds=time_limit_seconds,
+            n_classes=len(mapping.classes),
+            budget=budget,
+        )
+        return PlanResult(plan, recipe, results, budget.now() - started)
+
+    chosen = train_plan(plan or DEFAULT_PLAN)
+    if improve is not None:
+        context = PlanContext(
+            run_dir,
+            train,
+            y,
+            folds,
+            task,
+            list(mapping.classes),
+            kinds,
+            profile_kinds,
+            dict(forbidden),
+            sorted(keep),
+            seed,
+            budget,
+        )
+        chosen = improve(context, chosen, train_plan)
+        # Keep time for the end of the run as the best plan needs it, not the last one.
+        seconds = [r.seconds for r in best_finished(chosen.results)]
+        budget.reserve = end_reserve(seconds, budget, folds)
     result = TrainResult(
         run_dir=run_dir,
         explore=explored,
         task=task,
-        plan=plan,
+        plan=chosen.plan,
         mapping=mapping,
-        recipe=recipe,
-        results=results,
+        recipe=chosen.recipe,
+        results=chosen.results,
         n_folds=len(folds),
         kept=sorted(keep),
         dropped=sorted(drop),

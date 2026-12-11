@@ -151,6 +151,8 @@ def _load(run_dir: Path) -> dict:
         "fairness": files.FAIRNESS_FILE,
         "threshold_table": files.THRESHOLD_TABLE_FILE,
         "llm": "llm_decisions.json",
+        "agent": "agent_log.json",
+        "explanation": files.EXPLANATION_FILE,
     }
     data = {key: _read(run_dir, name) for key, name in names.items()}
     data["run_id"] = run_dir.name
@@ -196,6 +198,8 @@ def _view(d: dict) -> dict:
         "fairness": d["fairness"],
         "steps": _steps(d),
         "planning": _planning(d["llm"]),
+        "agent": _agent(d["agent"]),
+        "summary": _summary(d["explanation"]),
         "versions": d["versions"] or {},
     }
     if scores:
@@ -354,7 +358,6 @@ def _steps(d: dict) -> dict:
 STEP_NAMES = {
     "understand_task": "Task (target, problem type, metric)",
     "plan_cleaning": "Cleaning plan",
-    "plan_pipeline": "Pipeline plan",
 }
 
 
@@ -381,6 +384,25 @@ def _planning(llm: dict | None) -> dict | None:
             }
         )
     return {"goal": llm["goal"], "rows": rows}
+
+
+def _agent(log: dict | None) -> dict | None:
+    """The decision log of the agent loop (Phase 7). None for runs without --query."""
+    if not log:
+        return None
+    first = log["rounds"][0]["made_by"] if log["rounds"] else "default plan"
+    return log | {"first": first}
+
+
+def _summary(found: dict | None) -> dict | None:
+    """The short explanation: by the LLM with checked numbers, or the standard text."""
+    if not found:
+        return None
+    if found["source"] == "llm":
+        who = f"written by {found['provider']}, {found['model']}; every number was checked"
+    else:
+        who = "standard text"
+    return {"text": found["text"], "who": who}
 
 
 # ---------- charts (PNG inside the page, so the report is one file) ----------

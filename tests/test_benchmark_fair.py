@@ -3,6 +3,7 @@ never sees the test rows while it trains. AutoGluon itself is replaced by a fake
 runs in this environment and records what it was given."""
 
 import json
+import time
 from pathlib import Path
 
 import numpy as np
@@ -272,6 +273,24 @@ def test_real_seconds_of_both_tools_are_recorded(benchmark_run):
     for row in (ours, ag):
         assert row["over_limit"] == "no"
         assert row["tool_seconds"] <= 1.1 * row["time_limit_seconds"]
+
+
+def busy(seconds: float) -> None:
+    end = time.perf_counter() + seconds
+    while time.perf_counter() < end:
+        pass
+
+
+def test_a_short_step_is_timed_to_the_millisecond():
+    """Bug: time.monotonic moves only every 15.6 ms on Windows, and rows were rounded to
+    0.1 s, so a quick AutoGluon step was recorded as 0.0 seconds."""
+    timer = runner.StepTimer(lambda *args: busy(0.003))
+    timer("fit", Path("spec.json"), Path("fit.log"), 10)
+    assert 0.002 < timer.seconds < 0.5
+    row = {"time_limit_seconds": 60}
+    runner._finish_row(row, time.perf_counter() - 1, timer.seconds)
+    assert 0.002 <= row["tool_seconds"] < row["seconds"]
+    assert row["over_limit"] == "no"
 
 
 def test_a_dataset_without_enough_memory_is_skipped_and_the_others_go_on(tmp_path, monkeypatch):

@@ -11,11 +11,11 @@ import pytest
 from typer.testing import CliRunner
 
 from automl_agent import cli
-from automl_agent.agent.fake_llm import FakeBackend
+from automl_agent.agent.fake_llm import FakeBackend, FakeClock
 from automl_agent.agent.llm_client import LLMClient
 from automl_agent.agent.providers import check_models
 from automl_agent.config import Settings
-from automl_agent.services.db import CallLog
+from automl_agent.services.db import CallLog, read_calls, read_rounds
 
 SECRET = "AIza-test-SECRET-555"
 TASK = {
@@ -30,6 +30,15 @@ TASK = {
     "reason": "The goal asks who leaves.",
 }
 PLAN = {"models": ["linear"], "rationale": "a fast start"}
+REVISE = {
+    "diagnosis": "Only one model was tried.",
+    "action": "revise",
+    "changes": [
+        {"change": "set_models", "models": ["linear", "lightgbm"], "reason": "try boosting too"}
+    ],
+}
+STOP = {"diagnosis": "Nothing clear is left to try.", "action": "stop"}
+SUMMARY = {"text": "The agent kept the best plan, and the winner was checked on the test rows."}
 
 
 @pytest.fixture(autouse=True)
@@ -42,7 +51,8 @@ def settings(monkeypatch, tmp_path) -> Settings:
 
 
 def answer_for(task: dict = TASK):
-    """A fake LLM that answers each of the three tasks sensibly."""
+    """A fake LLM that answers each task sensibly: the first review asks for a change,
+    later reviews say stop, and the summary has no numbers."""
 
     def reply(messages) -> str:
         text = messages[1]["content"]
@@ -51,17 +61,27 @@ def answer_for(task: dict = TASK):
         if text.startswith("Task: write the cleaning plan"):
             start = text.index("<default_plan>") + len("<default_plan>")
             return text[start : text.index("</default_plan>")]  # keep the default plan
-        return json.dumps(PLAN)
+        if text.startswith("Task: review the results"):
+            return json.dumps(REVISE if "Best plan so far: round 0" in text else STOP)
+        assert text.startswith("Task: explain the result"), text[:80]
+        return json.dumps(SUMMARY)
 
     return reply
 
 
 @pytest.fixture
 def fake(monkeypatch) -> FakeBackend:
-    backend = FakeBackend([answer_for()] * 3)
+    backend = FakeBackend([answer_for()] * 5)
 
     def make(settings, *, run_id, seed, use_cache):
-        return LLMClient([backend], run_id=run_id, log=CallLog(settings.database_path))
+        clock = FakeClock()  # the rate limiter never really waits
+        return LLMClient(
+            [backend],
+            run_id=run_id,
+            log=CallLog(settings.database_path),
+            clock=clock,
+            sleep=clock.sleep,
+        )
 
     monkeypatch.setattr(cli, "make_client", make)
     return backend
@@ -106,26 +126,39 @@ def test_a_run_from_only_a_csv_and_a_goal(tmp_path, fake):
         "left",
         "Task: fake (fake-model)",
         "Cleaning plan: fake",
-        "Pipeline plan: fake",
+        "Agent rounds: CV ROC AUC of each plan's best model",
+        "Decision log",
+        "Round 0 (default plan):",
+        "Round 1 (fake (fake-model)):",
+        "Diagnosis: Only one model was tried.",
+        "Change: models: linear, lightgbm. Why: try boosting too",
+        "Stopped: ",
         "Test ROC AUC",
+        "Summary (written by fake (fake-model); every number was checked):",
+        SUMMARY["text"],
     ]:
         assert text in result.output
-    assert len(fake.requests) == 3
     run_dir = next((out / "runs").iterdir())
     assert json.loads((run_dir / "run.json").read_text(encoding="utf-8"))["query"] == (
         "who will leave?"
     )
-    assert json.loads((run_dir / "pipeline_plan.json").read_text(encoding="utf-8"))["models"] == [
-        "linear"
-    ]
+    log = json.loads((run_dir / "agent_log.json").read_text(encoding="utf-8"))
+    best = json.loads((run_dir / "rounds" / f"round_{log['best_round']}.json").read_text("utf-8"))
+    saved = json.loads((run_dir / "pipeline_plan.json").read_text(encoding="utf-8"))
+    assert saved["models"] == best["plan"]["models"]  # the best round's plan is used
     report = (run_dir / "report.html").read_text(encoding="utf-8")
     assert "How the plan was made" in report and "LLM: fake, fake-model" in report
+    assert "How the agent improved the plan" in report and "In short" in report
 
     calls = invoke("llm-calls", "--run", run_dir.name)
     assert calls.exit_code == 0, calls.output
-    for purpose in ["understand_task", "plan_cleaning", "plan_pipeline"]:
+    for purpose in ["understand_task", "plan_cleaning", "review_results", "explain_results"]:
         assert purpose in calls.output
-    assert "3 calls" in calls.output
+    assert f"{len(fake.requests)} calls" in calls.output
+    logged = read_calls(cli.get_settings().database_path, run_id=run_dir.name)
+    assert all(c["status"] == "ok" for c in logged)  # reviews and summary: never the cache
+    rounds = read_rounds(cli.get_settings().database_path, run_dir.name)
+    assert [r["round_number"] for r in rounds] == [r["number"] for r in log["rounds"]]
 
 
 def test_answering_no_trains_nothing_and_prints_the_command(tmp_path, fake):
@@ -196,7 +229,9 @@ def test_without_an_llm_the_rules_use_the_column_named_in_the_goal(tmp_path):
     assert "LLM_PROVIDER=none" in result.output
     assert "Understood task (decided by built-in rules" in result.output
     assert "Task: built-in default" in result.output
-    assert not (tmp_path / "calls.db").exists()  # nothing was sent anywhere
+    assert "Round 0 (your plan):" in result.output and "LLM_PROVIDER=none" in result.output
+    assert "Summary (standard text" in result.output
+    assert read_calls(tmp_path / "calls.db") == []  # nothing was sent anywhere
 
 
 def test_a_choice_needed_prints_a_command_that_keeps_task_and_cleaning(tmp_path):
@@ -303,3 +338,36 @@ def test_llm_calls_shows_errors_as_one_short_line(settings):
 def test_short_error(text, expected):
     assert cli.short_error(text) == expected
     assert len(cli.short_error(text)) <= cli.SHORT_ERROR_LENGTH
+
+
+def test_text_the_terminal_cannot_show_never_crashes_the_cli(monkeypatch):
+    """Bug: a non-breaking hyphen in an LLM diagnosis crashed `run` on Windows (cp1252)
+    after the run had finished."""
+    import io
+
+    from rich.console import Console
+    from rich.text import Text
+
+    raw = io.BytesIO()
+    stream = io.TextIOWrapper(raw, encoding="cp1252")
+    monkeypatch.setattr("sys.stdout", stream)
+    cli.main()
+    Console(file=stream).print(Text("a non‑breaking hyphen"))
+    stream.flush()
+    assert b"a non?breaking hyphen" in raw.getvalue()
+
+
+def test_the_confirmation_shows_the_goal_words_that_ask_for_the_metric(tmp_path, monkeypatch):
+    goal = "find as many leavers as possible"
+    task = TASK | {"metric": "f1", "metric_quote": goal}
+    backend = FakeBackend([answer_for(task)] * 4)
+    monkeypatch.setattr(cli, "make_client", lambda *a, **k: LLMClient([backend]))
+    csv, out = churn_csv(tmp_path), str(tmp_path / "out")
+    result = invoke("run", csv, "--query", goal, "--out", out, input="n\n")
+    assert result.exit_code == 0, result.output
+    assert "F1 (f1)" in result.output
+    assert "Metric asked for by" in result.output
+    assert f'the goal: "{goal}"' in result.output
+    mine = invoke("run", csv, "--query", goal, "--metric", "accuracy", "--out", out, input="n\n")
+    assert "Accuracy (accuracy)" in mine.output or "accuracy (accuracy)" in mine.output
+    assert "Metric asked for by" not in mine.output

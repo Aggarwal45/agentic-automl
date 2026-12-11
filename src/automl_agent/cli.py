@@ -2,6 +2,7 @@
 
 import json
 import re
+import sys
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated
@@ -14,8 +15,10 @@ from rich.table import Table
 from rich.text import Text
 
 from automl_agent import __version__
+from automl_agent.agent.loop import AGENT_LOG_FILE, Agent, log_lines
 from automl_agent.agent.planner import Decision, Planner, PlanningError
 from automl_agent.agent.providers import check_models, make_client, setup_problems
+from automl_agent.agent.reporter import explainer
 from automl_agent.agent.validator import check_task_against_data
 from automl_agent.benchmark.cli import app as benchmark_app
 from automl_agent.config import get_settings
@@ -34,7 +37,7 @@ from automl_agent.ml.export import ModelFileError
 from automl_agent.ml.final_test import FinalTestError
 from automl_agent.ml.metrics import NAMES, shown
 from automl_agent.ml.predict import PredictError, predict_file
-from automl_agent.ml.run import RunResult, finish_run, run_file
+from automl_agent.ml.run import EXPLANATION_FILE, RunResult, finish_run, run_file
 from automl_agent.ml.target import TargetError
 from automl_agent.ml.train_run import (
     DecisionsNeeded,
@@ -56,8 +59,17 @@ app.add_typer(benchmark_app, name="benchmark")
 @app.callback()
 def main() -> None:
     """Agentic AutoML: from a CSV and a goal to a tested model."""
-    # An empty callback keeps "automl version" as a subcommand.
+    # This callback also keeps "automl version" as a subcommand.
     # Without it, Typer would turn the only command into the whole app.
+    safe_output(sys.stdout)
+    safe_output(sys.stderr)
+
+
+def safe_output(stream) -> None:
+    """A character the terminal cannot show (for example a special hyphen in an LLM
+    answer, on a Windows code page) becomes '?' instead of crashing a finished run."""
+    if hasattr(stream, "reconfigure"):
+        stream.reconfigure(errors="replace")
 
 
 @app.command()
@@ -293,8 +305,9 @@ def run(
 ) -> None:
     """Everything: train, tune the best 2 models, test once, save the model and a report.
 
-    With --query, the LLM (or, without one, simple rules) works out the task and writes
-    the cleaning and pipeline plans. You confirm the task before anything is trained.
+    With --query, the LLM (or, without one, simple rules) works out the task and the
+    cleaning plan. You confirm the task before anything is trained. Then the agent trains
+    the default plan (round 0) and lets the LLM try to beat it in up to 3 more rounds.
     """
     settings = get_settings()
     if target is None and query is None:
@@ -355,7 +368,7 @@ def run(
                 command_for,
             )
             options |= planned
-            target, user_plan = options.pop("target"), None  # the plan maker has the plan
+            target = options.pop("target")
         result = run_file(
             file,
             target,
@@ -386,9 +399,12 @@ def run(
         typer.echo(f"Error: {error}", err=True)
         raise typer.Exit(code=1) from None
     _show_training(console, file.name, result.trained, tested=True)
+    if planner is not None:
+        _show_agent(console, result.run_dir)
     _show_run(console, result)
     if planner is not None:
         _show_planning(console, planner)
+        _show_explanation(console, result.run_dir)
 
 
 TASK_FLAGS = ("problem_type", "split", "split_column", "metric", "positive_label")
@@ -401,7 +417,8 @@ def _task_flags(options: dict) -> dict:
 def _plan_with_llm(
     console, settings, file, query, target, flags, user_plan, user_cleaning, seed, yes, command_for
 ) -> tuple[Planner, dict]:
-    """Understand the task (and confirm it), then the cleaning plan. Returns run options."""
+    """Understand the task (and confirm it), then the cleaning plan. Returns run options,
+    with the agent loop and the final explanation."""
     run_id = new_run_id()
     client = make_client(settings, run_id=run_id, seed=seed, use_cache=True)
     for problem in setup_problems(settings):
@@ -428,10 +445,20 @@ def _plan_with_llm(
         cleaning = user_cleaning
     else:
         cleaning = planner.cleaning_plan(profile, loaded.data, target)
+    agent = Agent(
+        client,
+        query,
+        settings.llm_max_input_tokens,
+        settings.agent_max_llm_rounds,
+        database=settings.database_path,
+        first_made_by="your plan" if user_plan is not None else "default plan",
+        on_start=planner.save,
+    )
     options |= {
         "target": target,
         "cleaning_plan": cleaning,
-        "plan_maker": planner.plan_maker(user_plan),
+        "improve": agent.improve,
+        "explainer": explainer(client, query),
     }
     return planner, options
 
@@ -471,6 +498,8 @@ def _with_flags(task: TaskSpec, flags: dict) -> TaskSpec:
     given = {name: value for name, value in flags.items() if value is not None}
     if not given or not task.supported:
         return task
+    if "metric" in given:  # your metric: no quote from the goal is needed
+        given["metric_quote"] = None
     try:
         return TaskSpec.model_validate(task.model_dump() | given)
     except ValidationError as error:
@@ -1011,6 +1040,8 @@ def _show_task(console: Console, task: TaskSpec, decision: Decision) -> None:
         table.add_row("Target", Text(task.target))
         table.add_row("Problem type", task.problem_type)
         table.add_row("Metric", f"{NAMES[task.metric]} ({task.metric})")
+        if task.metric_quote:
+            table.add_row("Metric asked for by", Text(f'the goal: "{task.metric_quote}"'))
         if task.positive_label is not None:
             table.add_row("Positive class", Text(task.positive_label))
         column = f", column '{task.split_column}'" if task.split_column else ""
@@ -1025,11 +1056,7 @@ def _show_task(console: Console, task: TaskSpec, decision: Decision) -> None:
 
 
 def _show_planning(console: Console, planner: Planner) -> None:
-    names = {
-        "understand_task": "Task",
-        "plan_cleaning": "Cleaning plan",
-        "plan_pipeline": "Pipeline plan",
-    }
+    names = {"understand_task": "Task", "plan_cleaning": "Cleaning plan"}
     for d in planner.decisions:
         if d.source in {"user", "default"}:
             who = "you" if d.source == "user" else "built-in default"
@@ -1039,3 +1066,53 @@ def _show_planning(console: Console, planner: Planner) -> None:
         if d.attempts > 1 or (d.source == "default" and d.problems):
             line += f" after {d.attempts} LLM answer(s)"
         console.print(Text(line))
+
+
+# ---------- the agent loop (Phase 7) ----------
+
+
+def _show_agent(console: Console, run_dir: Path) -> None:
+    """The CV score of every round, then the decision log in plain language."""
+    path = run_dir / AGENT_LOG_FILE
+    if not path.is_file():
+        return
+    log = json.loads(path.read_text(encoding="utf-8"))
+    table = Table(title=f"Agent rounds: CV {log['metric_name']} of each plan's best model")
+    for name in ("Round", "Made by", "Changes", "Best model"):
+        table.add_column(name, no_wrap=name != "Changes")
+    for name in ("CV", "Spread", "Gain", "Needed"):
+        table.add_column(name, justify="right")
+    table.add_column("Kept")
+    for r in log["rounds"]:
+        table.add_row(
+            str(r["number"]),
+            Text(r["made_by"]),
+            Text("; ".join(c["what"] for c in r["changes"]) or "-"),
+            r["best_model"] or "-",
+            _four(r["score"]),
+            _four(r["spread"]),
+            "-" if r["gain"] is None else f"{r['gain']:+.4f}",
+            _four(r["needed"]),
+            "yes" if r["kept"] else "no",
+        )
+    console.print(table)
+    console.print(Text("Decision log", style="bold"))
+    for line in log_lines(log):
+        console.print(Text(line))
+
+
+def _four(value: float | None) -> str:
+    return "-" if value is None else f"{value:.4f}"
+
+
+def _show_explanation(console: Console, run_dir: Path) -> None:
+    path = run_dir / EXPLANATION_FILE
+    if not path.is_file():
+        return
+    found = json.loads(path.read_text(encoding="utf-8"))
+    if found["source"] == "llm":
+        who = f"written by {found['provider']} ({found['model']}); every number was checked"
+    else:
+        who = "standard text, because the LLM text could not be used"
+    console.print(Text(f"Summary ({who}):", style="bold"))
+    console.print(Text(found["text"]))

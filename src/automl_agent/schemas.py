@@ -1,7 +1,7 @@
 """Pydantic contracts between the LLM and our code (section 6 of PROJECT_PLAN.md).
 
 Phase 1 adds the cleaning contract, Phase 2 the split contract, Phase 3 the task
-and pipeline contracts.
+and pipeline contracts, Phase 7 the review and the final explanation.
 Plans use lists of objects instead of free-form dictionaries, because LLMs follow
 that shape more reliably.
 """
@@ -217,6 +217,10 @@ class TaskSpec(Strict):
     target: str | None = None
     positive_label: str | None = None
     metric: Metric | None = None
+    # Only for a metric that is not the usual one: the exact words of the goal that ask
+    # for it, for example "find as many churners as possible". Without them, our code
+    # uses the usual metric (agent/default_plan.py, metric_rule).
+    metric_quote: str | None = Field(default=None, max_length=200)
     split: SplitType = "random"
     split_column: str | None = None
     confidence: float = Field(ge=0, le=1)
@@ -281,13 +285,123 @@ class PipelinePlan(Strict):
     rationale: str = Field(max_length=800)
 
 
+# ---------- Phase 7: the review of a round ----------
+# The LLM does not write a whole new plan. It asks for small changes to the best plan,
+# each with a reason, and our code applies them (agent/changes.py). So the decision
+# log can say exactly what changed and why. There is no metric field: the metric is
+# fixed by the confirmed task, and an unknown field is rejected.
+
+Reason = Annotated[str, Field(min_length=5, max_length=200)]
+
+
+class DropColumnChange(Strict):
+    change: Literal["drop_column"]
+    column: str
+    reason: Reason
+
+
+class UseColumnChange(Strict):
+    """Undo a drop of an earlier round."""
+
+    change: Literal["use_column"]
+    column: str
+    reason: Reason
+
+
+class SetImputeChange(Strict):
+    change: Literal["set_impute"]
+    column: str
+    strategy: Literal["median", "mean", "most_frequent", "missing_label"]
+    add_flag: bool = False
+    reason: Reason
+
+
+class SetEncodeChange(Strict):
+    change: Literal["set_encode"]
+    column: str
+    method: Literal["onehot", "target", "ordinal", "tfidf"]
+    reason: Reason
+
+
+class AddFeatureChange(Strict):
+    change: Literal["add_feature"]
+    name: str = Field(pattern=r"^[A-Za-z][A-Za-z0-9_]{0,40}$")
+    op: Literal[
+        "ratio",
+        "difference",
+        "sum",
+        "product",
+        "log1p",
+        "date_parts",
+        "text_length",
+        "group_mean",
+    ]
+    inputs: list[str] = Field(min_length=1, max_length=2)
+    reason: Reason
+
+
+class RemoveFeatureChange(Strict):
+    change: Literal["remove_feature"]
+    name: str
+    reason: Reason
+
+
+class SetSelectionChange(Strict):
+    change: Literal["set_selection"]
+    value: Literal["none", "correlation", "importance"]
+    reason: Reason
+
+
+class SetImbalanceChange(Strict):
+    change: Literal["set_imbalance"]
+    value: Literal["none", "class_weight", "oversample", "smote"]
+    reason: Reason
+
+
+class SetTargetTransformChange(Strict):
+    change: Literal["set_target_transform"]
+    value: Literal["none", "log1p"]
+    reason: Reason
+
+
+class SetModelsChange(Strict):
+    change: Literal["set_models"]
+    models: list[ModelName] = Field(min_length=1, max_length=5)
+    reason: Reason
+
+
+PlanChange = Annotated[
+    DropColumnChange
+    | UseColumnChange
+    | SetImputeChange
+    | SetEncodeChange
+    | AddFeatureChange
+    | RemoveFeatureChange
+    | SetSelectionChange
+    | SetImbalanceChange
+    | SetTargetTransformChange
+    | SetModelsChange,
+    Field(discriminator="change"),
+]
+
+MAX_CHANGES = 3
+
+
 class Review(Strict):
     diagnosis: str = Field(max_length=800)
     action: Literal["stop", "revise"]
-    new_plan: PipelinePlan | None = None
+    changes: list[PlanChange] = Field(default=[], max_length=MAX_CHANGES)
 
     @model_validator(mode="after")
-    def check_plan(self) -> "Review":
-        if self.action == "revise" and self.new_plan is None:
-            raise ValueError("revise needs new_plan")
+    def check_changes(self) -> "Review":
+        if self.action == "revise" and not self.changes:
+            raise ValueError("revise needs at least one change")
+        if self.action == "stop" and self.changes:
+            raise ValueError("stop must come without changes")
         return self
+
+
+class Explanation(Strict):
+    """The final summary for the user (agent/reporter.py checks every number in it)."""
+
+    text: str = Field(min_length=20, max_length=1000)

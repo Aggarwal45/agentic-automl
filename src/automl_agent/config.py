@@ -59,6 +59,8 @@ class Settings(BaseSettings):
     # SQLite file with the llm_calls table
     database_path: Path = Path("artifacts/automl.db")
 
+    # Phase 7: LLM review rounds after the default plan (round 0). 0 = default plan only.
+    agent_max_llm_rounds: int = Field(default=3, ge=0, le=3)
     run_max_minutes: int = Field(default=20, ge=1)
     max_upload_mb: int = Field(default=200, ge=1)
     max_rows: int = Field(default=500_000, ge=1)

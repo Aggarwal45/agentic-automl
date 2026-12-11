@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from automl_agent.config import Settings
 
@@ -102,3 +103,15 @@ def test_the_provider_timeout_is_short_so_the_fallback_starts_soon(monkeypatch):
     assert example_values()["LLM_TIMEOUT_SECONDS"] == "20"
     monkeypatch.setenv("LLM_TIMEOUT_SECONDS", "45")
     assert Settings(_env_file=None).llm_timeout_seconds == 45
+
+
+def test_the_number_of_llm_rounds_is_a_setting_from_0_to_3(monkeypatch):
+    assert Settings(_env_file=None).agent_max_llm_rounds == 3
+    assert example_values()["AGENT_MAX_LLM_ROUNDS"] == "3"
+    for value in ["0", "1"]:  # Phase 12: versions C and B
+        monkeypatch.setenv("AGENT_MAX_LLM_ROUNDS", value)
+        assert Settings(_env_file=None).agent_max_llm_rounds == int(value)
+    for bad in ["-1", "4"]:
+        monkeypatch.setenv("AGENT_MAX_LLM_ROUNDS", bad)
+        with pytest.raises(ValidationError):
+            Settings(_env_file=None)

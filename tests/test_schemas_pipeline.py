@@ -59,7 +59,7 @@ def test_feature_names_must_be_simple():
     assert NewFeature(name="a_plus_b", op="sum", inputs=["a", "b"]).op == "sum"
 
 
-def test_revise_needs_a_new_plan():
-    with pytest.raises(ValidationError, match="revise needs new_plan"):
+def test_revise_needs_at_least_one_change():
+    with pytest.raises(ValidationError, match="revise needs at least one change"):
         Review(diagnosis="overfits", action="revise")
-    assert Review(diagnosis="good enough", action="stop").new_plan is None
+    assert Review(diagnosis="good enough", action="stop").changes == []

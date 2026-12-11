@@ -50,6 +50,7 @@ ERRORS_FILE = "error_groups.json"
 FAIRNESS_FILE = "fairness.json"
 THRESHOLD_TABLE_FILE = "threshold_table.json"
 PROBLEMS_FILE = "report_problems.json"
+EXPLANATION_FILE = "explanation.json"
 MAX_PROBLEM_LENGTH = 300
 
 
@@ -81,6 +82,7 @@ def run_file(
     sensitive: list[str] | tuple[str, ...] = (),
     full_report: bool = True,
     query: str | None = None,
+    explainer=None,
     **train_options,
 ) -> RunResult:
     """Run everything on one CSV file. train_options go to train_file (plan, split, ...).
@@ -92,6 +94,7 @@ def run_file(
     The time limit is firm (ml/budget.py). Its clock starts after loading, cleaning and
     the split. The leakage checks, EDA, training, tuning, the final fit and the test end
     within it. The explanation and the report (full_report=True) come after it.
+    explainer(run_dir) -> dict (Phase 7): writes the short summary after the test scores.
     """
     budget = TimeBudget(time_limit_seconds)
     trained = train_file(
@@ -108,7 +111,7 @@ def run_file(
     train, folds = load_train(run_dir), load_folds(run_dir)
     _check_sensitive(sensitive, train, target)
     _save_start(trained, path, seed, time_limit_seconds, n_trials, list(sensitive), query)
-    _update_run(run_dir, seconds_before_clock=round(budget.before_start, 1))
+    _update_run(run_dir, seconds_before_clock=round(budget.before_start, 3))
 
     y = to_codes(train[target], trained.mapping)
     X = train[trained.recipe.input_columns]
@@ -142,9 +145,9 @@ def run_file(
 
     run_final_test(run_dir, list(sensitive))  # the test set is opened here, once
     clock_seconds = budget.used()
-    _update_run(run_dir, stage="tested", seconds_on_clock=round(clock_seconds, 1))
+    _update_run(run_dir, stage="tested", seconds_on_clock=round(clock_seconds, 3))
     if full_report:
-        problems, report = finish_run(run_dir)
+        problems, report = finish_run(run_dir, explainer)
     else:
         problems, report = finish_scores_only(run_dir), None
     _update_run(run_dir, stage="done", finished_at=_now(), full_report=full_report)
@@ -232,11 +235,12 @@ def _save_winner(run_dir, model, winner, threshold, oof, X, y, folds, task, n_cl
 # ---------- after the test: everything from saved files ----------
 
 
-def finish_run(run_dir: str | Path) -> tuple[list[str], Path | None]:
+def finish_run(run_dir: str | Path, explainer=None) -> tuple[list[str], Path | None]:
     """Make every missing result after the test, then the report. Never opens the test set.
 
     A failed step is listed as a problem and the others go on. Run it again later to
     retry the failed steps: results that were saved are kept.
+    explainer(run_dir) -> dict: the summary of a run with --query (agent/reporter.py).
     """
     from automl_agent.ml.report import build_report  # report imports this module
 
@@ -248,6 +252,8 @@ def finish_run(run_dir: str | Path) -> tuple[list[str], Path | None]:
         (EXPLAIN_FILE, "importance (SHAP)", _make_importance),
         (ERRORS_FILE, "error groups", _make_error_groups),
     ]
+    if explainer is not None:
+        steps.append((EXPLANATION_FILE, "explanation", lambda c: explainer(run_dir)))
     if context["task"].problem_type == "binary":
         steps.append((THRESHOLD_TABLE_FILE, "threshold table", _make_threshold_table))
     if context["run"].get("sensitive"):

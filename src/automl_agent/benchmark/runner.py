@@ -51,6 +51,7 @@ from automl_agent.ml.tuner import DEFAULT_TRIALS
 
 ARTIFACTS = Path("artifacts/benchmark")
 MAX_ERROR = 300
+SECONDS_DECIMALS = 3  # real seconds are kept to the millisecond
 
 Log = Callable[[str], None]
 
@@ -175,9 +176,13 @@ def _said(row: dict) -> str:
 
 
 def _finish_row(row: dict, started: float, tool_seconds: float) -> None:
-    """Real seconds of the whole row and of the tool itself, and the over-limit flag."""
-    row["seconds"] = round(time.monotonic() - started, 1)
-    row["tool_seconds"] = round(tool_seconds, 1)
+    """Real seconds of the whole row and of the tool itself, and the over-limit flag.
+
+    Measured with time.perf_counter and kept to the millisecond: on Windows,
+    time.monotonic only moves every 15.6 ms, and rounding to 0.1 s turned a short
+    step into 0.0 seconds."""
+    row["seconds"] = round(time.perf_counter() - started, SECONDS_DECIMALS)
+    row["tool_seconds"] = round(tool_seconds, SECONDS_DECIMALS)
     row["over_limit"] = over_limit(row["tool_seconds"], row["time_limit_seconds"])
     row["finished_at"] = now()
 
@@ -205,7 +210,7 @@ def run_ours(dataset: Dataset, seed: int, limit: float, settings: BenchmarkSetti
     row = _base_row(dataset, seed, "ours", limit)
     row.update(seed_setting=f"split and model seed {seed}", version=__version__)
     row["limit_kind"] = FIRM_FROM_SPLIT
-    started = time.monotonic()
+    started = time.perf_counter()
     tool_seconds = None
     try:
         result = run_file(
@@ -233,7 +238,7 @@ def run_ours(dataset: Dataset, seed: int, limit: float, settings: BenchmarkSetti
         row["error"] = _error(error)
         _save_traceback(settings, dataset, seed, "ours")
     if tool_seconds is None:  # a failed run: its whole time
-        tool_seconds = time.monotonic() - started
+        tool_seconds = time.perf_counter() - started
     _finish_row(row, started, tool_seconds)
     return row
 
@@ -286,7 +291,7 @@ def run_autogluon(
     to Phase 12, or failed), the same split and column decisions are made by Phase 2 only."""
     row = _base_row(dataset, seed, "autogluon", limit)
     row.update(preset=settings.preset, limit_kind=AUTOGLUON_OWN)
-    started = time.monotonic()
+    started = time.perf_counter()
     timer = StepTimer(step_runner)  # AutoGluon's own time: its fit and predict steps
     try:
         if ours is not None and ours["status"] == "ok":
@@ -313,11 +318,11 @@ class StepTimer:
         self.seconds = 0.0
 
     def __call__(self, step: str, spec_file: Path, log_file: Path, timeout: float) -> None:
-        start = time.monotonic()
+        start = time.perf_counter()
         try:
             self.step_runner(step, spec_file, log_file, timeout)
         finally:
-            self.seconds += time.monotonic() - start
+            self.seconds += time.perf_counter() - start
 
 
 def _autogluon_results(dataset, seed, our_run: Path, limit, settings, timer) -> dict:

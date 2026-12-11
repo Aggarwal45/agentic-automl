@@ -18,7 +18,9 @@ from automl_agent.agent.llm_client import RETRY_RESERVE_TOKENS
 
 PROMPTS = Path(__file__).parent / "prompts"
 MAX_GOAL_LENGTH = 500
-BLOCK_TAGS = re.compile(r"</?\s*(dataset|goal|schema|default_plan)\s*>", re.IGNORECASE)
+BLOCK_TAGS = re.compile(
+    r"</?\s*(dataset|goal|schema|default_plan|results|facts)\s*>", re.IGNORECASE
+)
 CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]+")
 
 

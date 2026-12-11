@@ -1,10 +1,12 @@
-"""SQLite tracing (section 6.6). Phase 6 adds the llm_calls table only.
+"""SQLite tracing (section 6.6). Phase 6 adds the llm_calls table, Phase 7 rounds.
 
-One row per LLM call: who, which model, how many tokens, how long and how it ended.
-Never an API key, and never the prompt (it contains masked data samples).
-The file is created on the first call, so a run without an LLM leaves no file.
+llm_calls: one row per LLM call: who, which model, how many tokens, how long and how
+it ended. Never an API key, and never the prompt (it contains masked data samples).
+rounds: one row per plan the agent trained: the plan, its fold scores, and whether it
+became the best plan. The file is created on the first row.
 """
 
+import json
 import sqlite3
 from contextlib import closing
 from dataclasses import asdict, dataclass
@@ -35,7 +37,7 @@ CREATE TABLE IF NOT EXISTS llm_calls (
 @dataclass
 class LLMCall:
     run_id: str
-    purpose: str  # understand_task, plan_cleaning, plan_pipeline or check
+    purpose: str  # understand_task, plan_cleaning, review_results, explain_results or check
     provider: str
     model: str
     prompt_version: str
@@ -83,3 +85,53 @@ def read_calls(path: str | Path, run_id: str | None = None, last: int | None = N
         connection.execute(LLM_CALLS_TABLE)
         rows = [dict(row) for row in connection.execute(query, values)]
     return rows[::-1]
+
+
+# ---------- rounds of the agent loop (Phase 7) ----------
+
+ROUNDS_TABLE = """
+CREATE TABLE IF NOT EXISTS rounds (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id TEXT NOT NULL,
+    round_number INTEGER NOT NULL,
+    plan_json TEXT NOT NULL,
+    fold_scores_json TEXT NOT NULL,
+    accepted INTEGER NOT NULL
+)
+"""
+
+
+def add_round(
+    path: str | Path,
+    run_id: str,
+    number: int,
+    plan_json: str,
+    fold_scores: list[float],
+    accepted: bool,
+) -> None:
+    """Save one round. accepted: it became the best plan when it was trained."""
+    row = {
+        "run_id": run_id,
+        "round_number": number,
+        "plan_json": plan_json,
+        "fold_scores_json": json.dumps(fold_scores),
+        "accepted": int(accepted),
+    }
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(path)) as connection, connection:
+        connection.execute(ROUNDS_TABLE)
+        names = ", ".join(row)
+        marks = ", ".join(f":{name}" for name in row)
+        connection.execute(f"INSERT INTO rounds ({names}) VALUES ({marks})", row)
+
+
+def read_rounds(path: str | Path, run_id: str) -> list[dict]:
+    path = Path(path)
+    if not path.is_file():
+        return []
+    with closing(sqlite3.connect(path)) as connection:
+        connection.row_factory = sqlite3.Row
+        connection.execute(ROUNDS_TABLE)
+        query = "SELECT * FROM rounds WHERE run_id = ? ORDER BY id"
+        return [dict(row) for row in connection.execute(query, [run_id])]
