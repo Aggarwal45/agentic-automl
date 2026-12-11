@@ -17,7 +17,12 @@ import pandas as pd
 from automl_agent import __version__
 from automl_agent.benchmark import autogluon_side, fair
 from automl_agent.benchmark.datasets import Dataset
-from automl_agent.benchmark.memory import FreeMemory, check_memory, free_memory_bytes
+from automl_agent.benchmark.memory import (
+    FreeMemory,
+    MemoryTooLow,
+    check_memory,
+    free_memory_bytes,
+)
 from automl_agent.benchmark.results import (
     AUTOGLUON_OWN,
     FIRM,
@@ -96,17 +101,30 @@ def run_benchmark(
     *,
     step_runner: autogluon_side.StepRunner = autogluon_side.run_step,
     log: Log = print_log,
-) -> None:
-    """Every dataset x seed x tool that has no row yet. Safe to stop and start again."""
+) -> list[str]:
+    """Every dataset x seed x tool that has no row yet. Safe to stop and start again.
+
+    Returns the datasets skipped because free memory was too low (they get no rows, so
+    the same command runs them later).
+    """
+    skipped = []
     with BenchmarkLock(settings.lock_file):
         if upgrade_file(settings.results_file):
             log("The results file got the new time columns (old rows kept).")
         for dataset in datasets:
-            log(check_memory(dataset.name, dataset.csv, settings.free_memory))  # or stop
+            try:
+                log(check_memory(dataset.name, dataset.csv, settings.free_memory))
+            except MemoryTooLow as error:
+                log(f"SKIPPED: {error}")
+                skipped.append(dataset.name)
+                continue
             limit = settings.limit_seconds(dataset)
             for seed in sorted(set(settings.our_seeds) | set(settings.ag_seeds)):
                 run_pair(dataset, seed, limit, settings, step_runner, log)
     log("Benchmark finished.")
+    if skipped:
+        log(f"Skipped for lack of free memory (no rows sampled): {', '.join(skipped)}")
+    return skipped
 
 
 def run_pair(dataset, seed, limit, settings, step_runner, log) -> None:

@@ -1,6 +1,6 @@
 """Check free memory before a dataset, so a big one (Credit Card Fraud) does not crash the
-laptop halfway. Rows are never sampled: if memory is too low, the benchmark stops and says
-so, and the user decides.
+laptop halfway. Rows are never sampled: if memory is too low, that dataset is skipped (the
+others go on), the skipped ones are listed at the end, and the user decides.
 
 The need is a rough guess from the CSV size: the data is held several times (loaded,
 cleaned, split, folds, each model's copy), plus a fixed part for Python, the libraries and
@@ -63,8 +63,8 @@ def check_memory(name: str, csv: Path, free_memory: FreeMemory = free_memory_byt
     said = f"{name}: {free / GB:.1f} GB memory free, about {needed / GB:.1f} GB needed"
     if free < needed:
         raise MemoryTooLow(
-            f"{said}. The benchmark stopped before {name}. Close other programs and start "
-            "the same command again (finished runs are kept). Rows are not sampled "
-            "unless you decide so."
+            f"{said}. {name} is skipped; the other datasets go on. To run it, close other "
+            "programs and start the same command again (finished runs are kept). Rows are "
+            "not sampled unless you decide so."
         )
     return said

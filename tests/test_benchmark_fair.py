@@ -12,16 +12,15 @@ import pytest
 from automl_agent.benchmark import datasets as datasets_module
 from automl_agent.benchmark import runner
 from automl_agent.benchmark.datasets import Dataset
-from automl_agent.benchmark.memory import MemoryTooLow
 from automl_agent.benchmark.results import read_results
 from automl_agent.schemas import PipelinePlan
 
 TARGET = "bought"
 
 
-def shop_dataset() -> Dataset:
+def shop_dataset(name: str = "shop") -> Dataset:
     return Dataset(
-        name="shop",
+        name=name,
         source="kaggle_dataset",
         ref="someone/shop",
         file="shop.csv",
@@ -271,11 +270,14 @@ def test_real_seconds_of_both_tools_are_recorded(benchmark_run):
         assert row["tool_seconds"] <= 1.1 * row["time_limit_seconds"]
 
 
-def test_the_benchmark_stops_when_memory_is_too_low(tmp_path, monkeypatch):
+def test_a_dataset_without_enough_memory_is_skipped_and_the_others_go_on(tmp_path, monkeypatch):
     monkeypatch.setattr(datasets_module, "DATA_DIR", tmp_path / "data")
-    dataset = shop_dataset()
-    dataset.files_dir.mkdir(parents=True)
-    shop_data().to_csv(dataset.csv, index=False)
+    monkeypatch.setattr(runner, "DEFAULT_PLAN", PipelinePlan(models=["linear"], rationale="t"))
+    big, small = shop_dataset("big"), shop_dataset("small")
+    for dataset in (big, small):
+        dataset.files_dir.mkdir(parents=True)
+        shop_data().to_csv(dataset.csv, index=False)
+    free = iter([1024**3, 10**12])  # 1 GB free before "big", plenty before "small"
     fake = FakeAutoGluon()
     settings = runner.BenchmarkSettings(
         our_seeds=[1],
@@ -283,12 +285,18 @@ def test_the_benchmark_stops_when_memory_is_too_low(tmp_path, monkeypatch):
         minutes=1,
         max_mb=10,
         max_rows=10_000,
+        n_trials=2,
         results_file=tmp_path / "results.csv",
         artifacts=tmp_path / "artifacts",
         lock_file=tmp_path / "lock",
-        free_memory=lambda: 1024**3,  # 1 GB free
+        free_memory=lambda: next(free),
     )
-    with pytest.raises(MemoryTooLow, match="stopped before shop.*not sampled"):
-        runner.run_benchmark([dataset], settings, step_runner=fake, log=lambda m: None)
-    assert not settings.results_file.exists() and fake.calls == []  # nothing ran
+    said = []
+    skipped = runner.run_benchmark([big, small], settings, step_runner=fake, log=said.append)
+    assert skipped == ["big"]
+    rows = read_results(settings.results_file)
+    assert set(rows["dataset"]) == {"small"}  # no row, not even a sampled one, for "big"
+    assert sorted(rows["tool"]) == ["autogluon", "ours"]
+    assert any(m.startswith("SKIPPED: big") and "not sampled" in m for m in said)
+    assert said[-1] == "Skipped for lack of free memory (no rows sampled): big"
     assert not settings.lock_file.exists()  # the lock is given back

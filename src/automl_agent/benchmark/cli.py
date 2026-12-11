@@ -13,7 +13,6 @@ from automl_agent.benchmark import autogluon_side
 from automl_agent.benchmark.datasets import DatasetError, load_datasets, pick
 from automl_agent.benchmark.download import DownloadError, download
 from automl_agent.benchmark.estimate import as_text, estimate
-from automl_agent.benchmark.memory import MemoryTooLow
 from automl_agent.benchmark.results import (
     RESULTS_FILE,
     BenchmarkLock,
@@ -146,10 +145,12 @@ def run_command(
     settings = _settings(our_seed, ag_seed, minutes, preset, retry_failed, results)
     typer.echo(_estimate_text(datasets, settings))
     try:
-        run_benchmark(datasets, settings)
-    except (LockError, MemoryTooLow) as error:
+        skipped = run_benchmark(datasets, settings)
+    except LockError as error:
         typer.echo(f"Error: {error}", err=True)
         raise typer.Exit(code=1) from None
+    if skipped:
+        typer.echo(f"Skipped (not enough free memory): {', '.join(skipped)}")
 
 
 @app.command("summarize")

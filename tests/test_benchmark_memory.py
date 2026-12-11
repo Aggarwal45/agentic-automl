@@ -32,7 +32,7 @@ def test_too_little_memory_stops_and_says_what_to_do(tmp_path):
     with pytest.raises(MemoryTooLow) as caught:
         check_memory("cards", csv, free_memory=lambda: 1 * GB)
     message = str(caught.value)
-    assert "1.0 GB memory free" in message and "stopped before cards" in message
+    assert "1.0 GB memory free" in message and "cards is skipped" in message
     assert "not sampled" in message
 
 

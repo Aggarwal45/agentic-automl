@@ -130,8 +130,9 @@ one). AutoGluon runs seeds 1, 2 and 3; our tool runs seed 1 (`--our-seed`), and 
 are marked for Phase 12. Our time limit is firm: time is kept back for the final fit and the
 test, and a model or trial that would not fit is stopped between folds. Every row records the
 real seconds of the tool (`tool_seconds`) and flags runs more than 10% over the limit
-(`over_limit`). Before each dataset the free memory is checked; if it is too low, the benchmark
-stops and says so (rows are never sampled). AutoGluon gets the test features only after its model is saved, and every
+(`over_limit`). Before each dataset the free memory is checked; if it is too low, that dataset
+is skipped, the others go on, and the skipped ones are listed at the end (rows are never
+sampled). Start the same command again later to run them. AutoGluon gets the test features only after its model is saved, and every
 score is computed by our code. Each run is saved at once as one row of
 `benchmarks/results/results.csv`, so a stopped benchmark continues where it stopped when you
 start the same command again. `submit` only writes a file; upload it on Kaggle yourself.
