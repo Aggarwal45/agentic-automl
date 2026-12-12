@@ -177,6 +177,28 @@ def test_answering_no_trains_nothing_and_prints_the_command(tmp_path, fake):
     assert len(fake.requests) == 1  # no cleaning or pipeline call after "no"
 
 
+def test_a_command_to_copy_is_never_wrapped_even_with_a_long_path(tmp_path, fake):
+    """Bug found on Linux CI: a long path made Rich wrap the command onto two lines."""
+    out = tmp_path / ("a_long_folder_name_" * 6) / "out"
+    csv = churn_csv(tmp_path)
+    result = invoke("run", csv, "--query", "who will leave?", "--out", str(out), input="n\n")
+    assert result.exit_code == 0, result.output
+    command = (
+        f'run {csv} --target y --query "who will leave?" --out {out} --problem-type binary '
+        "--split stratified --metric roc_auc --positive-label left"
+    )
+    assert len(command) > 120  # longer than the console width
+    assert any(command in line for line in result.output.splitlines())
+
+
+def test_print_command_keeps_one_line_on_a_narrow_console():
+    from rich.console import Console
+
+    console = Console(width=20, record=True)
+    cli.print_command(console, ["run", "data.csv", "--target", "y", "--metric", "roc_auc"])
+    assert console.export_text().splitlines() == ["  run data.csv --target y --metric roc_auc"]
+
+
 def test_an_unsupported_goal_ends_with_code_3(tmp_path, monkeypatch):
     task = {"supported": False, "confidence": 0.9, "reason": "Segments need clustering."}
     backend = FakeBackend([answer_for(task)])

@@ -489,13 +489,19 @@ def _confirmed_task(console, planner, profile, data, flags, yes, command_for) ->
         console.print(
             "The task does not fit the data. Nothing was trained. Correct it, for example:"
         )
-        console.print(Text("  " + " ".join(explicit)))
+        print_command(console, explicit)
         raise typer.Exit(code=1)
     if yes or typer.confirm("Train with these settings?", default=True):
         return task
     console.print("Nothing was trained. To change the task, edit and run:")
-    console.print(Text("  " + " ".join(explicit)))
+    print_command(console, explicit)
     raise typer.Exit(code=0)
+
+
+def print_command(console: Console, parts: list[str]) -> None:
+    """A command the user copies: always on ONE line. soft_wrap=True stops Rich from
+    breaking it at the console width (a long path would otherwise split it in two)."""
+    console.print(Text("  " + " ".join(parts)), soft_wrap=True)
 
 
 def _choose_target(console, planner, task, profile, data, flags, yes) -> TaskSpec:

@@ -1,0 +1,36 @@
+# TEMPORARY (Phase 11): find why Python crashes at exit on Linux (exit code -6).
+# Runs only on the branch diagnose-exit-crash. Delete this file and .github/diagnose/
+# once the cause is fixed.
+name: diagnose exit crash
+
+on:
+  push:
+    branches: [diagnose-exit-crash]
+
+permissions:
+  contents: read
+
+env:
+  LLM_PROVIDER: none
+  LLM_FALLBACK: none
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.10.11"
+      - name: Install (exactly as in uv.lock) and gdb
+        run: |
+          uv sync --locked
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
+      - name: The failing test, 10 times
+        run: |
+          for i in $(seq 1 10); do
+            uv run pytest -q tests/test_evaluator.py -k after_a_restart 2>&1 | tail -1
+          done
+      - name: Diagnosis
+        run: uv run python .github/diagnose/exit_crash.py
