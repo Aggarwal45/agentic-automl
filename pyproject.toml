@@ -24,6 +24,7 @@ dependencies = [
     "rich>=15.0.0",
     "scikit-learn>=1.9",
     "shap",
+    "streamlit>=1.68.0",
     "typer",
     "uvicorn>=0.56.0",
     "xgboost",

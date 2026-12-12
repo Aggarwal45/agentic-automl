@@ -68,7 +68,9 @@ class Settings(BaseSettings):
     max_rows: int = Field(default=500_000, ge=1)
     random_seed: int = 42
 
+    # Phase 10: the Streamlit app calls this API in local mode (services/runs.py in demo mode)
     app_mode: AppMode = "local"
+    api_url: str = "http://127.0.0.1:8000"
 
     @model_validator(mode="after")
     def check_token_limits(self) -> "Settings":

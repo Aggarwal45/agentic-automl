@@ -201,6 +201,27 @@ def cancel(run_id: str, settings: SettingsDep) -> RunView:
     return runs.cancel(settings, run_id)
 
 
+@app.get("/runs/{run_id}/rounds")
+def get_rounds(run_id: str, settings: SettingsDep) -> list[dict]:
+    """The agent's rounds so far: CV score and whether each round was kept."""
+    return runs.rounds(settings, run_id)
+
+
+@app.get("/runs/{run_id}/results")
+def get_results(run_id: str, settings: SettingsDep) -> dict:
+    """Everything the app's Results screen shows (the report's values and charts)."""
+    return runs.results(settings, run_id)
+
+
+@app.get("/runs/{run_id}/test-predictions", response_class=Response)
+def test_predictions(run_id: str, settings: SettingsDep) -> Response:
+    """The test rows' true answers next to the model's answers, as a CSV file."""
+    text = runs.test_predictions(settings, run_id)
+    name = f"test_predictions_{run_id[:8]}.csv"
+    headers = {"Content-Disposition": f'attachment; filename="{name}"'}
+    return Response(text, media_type="text/csv", headers=headers)
+
+
 @app.get("/runs/{run_id}/report", response_class=FileResponse)
 def report(run_id: str, settings: SettingsDep) -> FileResponse:
     """The HTML report of a finished run."""

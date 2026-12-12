@@ -105,6 +105,19 @@ def build_report(run_dir: str | Path, problems: list[str]) -> Path:
     """Write report.html. A chart that fails is listed in `problems`; the report goes on."""
     run_dir = Path(run_dir)
     data = _load(run_dir)
+    charts = make_charts(data, problems)
+    view = _view(data)
+    environment = Environment(loader=PackageLoader("automl_agent", "templates"), autoescape=True)
+    html = environment.get_template("report.html").render(
+        **view, charts=charts, problems=problems, glossary=GLOSSARY, fmt=fmt
+    )
+    path = run_dir / REPORT_FILE
+    path.write_text(html, encoding="utf-8")
+    return path
+
+
+def make_charts(data: dict, problems: list[str]) -> dict[str, str | None]:
+    """The charts as base64 PNG text. A chart that fails is None and listed in problems."""
     charts = {}
     for key, make in (
         ("comparison", _chart_comparison),
@@ -116,14 +129,18 @@ def build_report(run_dir: str | Path, problems: list[str]) -> Path:
         except Exception as error:  # a chart must never stop the report
             problems.append(f"chart '{key}': {type(error).__name__}: {error}"[:300])
             charts[key] = None
+    return charts
+
+
+def app_view(run_dir: str | Path) -> dict:
+    """Phase 10: the same values and charts as the report, for the app's Results screen.
+    Built from the saved files only, so the test set is never opened again."""
+    data = _load(Path(run_dir))
+    problems: list[str] = []
+    charts = make_charts(data, problems)
     view = _view(data)
-    environment = Environment(loader=PackageLoader("automl_agent", "templates"), autoescape=True)
-    html = environment.get_template("report.html").render(
-        **view, charts=charts, problems=problems, glossary=GLOSSARY, fmt=fmt
-    )
-    path = run_dir / REPORT_FILE
-    path.write_text(html, encoding="utf-8")
-    return path
+    view["built"] = None  # not a report: no build time
+    return view | {"charts": charts, "problems": problems, "glossary": GLOSSARY}
 
 
 def _read(run_dir: Path, name: str):

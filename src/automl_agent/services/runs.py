@@ -18,6 +18,7 @@ decisions of the first attempt are saved in state_json, so no LLM call is repeat
 
 import io
 import json
+import math
 import re
 import secrets
 import shutil
@@ -27,6 +28,7 @@ from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
+import pandas as pd
 from pydantic import BaseModel, ConfigDict
 
 from automl_agent.agent.default_plan import (
@@ -49,9 +51,10 @@ from automl_agent.data.safe_csv import safe_table
 from automl_agent.data.splitter import SplitError
 from automl_agent.ml.evaluator import OPENED_FILE
 from automl_agent.ml.export import ModelFileError
-from automl_agent.ml.final_test import FinalTestError
+from automl_agent.ml.final_test import PREDICTIONS_FILE, FinalTestError
 from automl_agent.ml.metrics import NAMES, shown
 from automl_agent.ml.predict import PredictError, predict_file
+from automl_agent.ml.report import app_view
 from automl_agent.ml.run import SCORES_FILE, RunError, RunResult, run_file
 from automl_agent.ml.target import PositiveLabelNeeded, TargetError, encode_target
 from automl_agent.ml.train_run import DecisionsNeeded, TrainError
@@ -393,6 +396,68 @@ def predict(settings: Settings, run_id: str, upload: Path) -> tuple[str, int]:
     finally:
         upload.unlink(missing_ok=True)
     return safe_table(result.table).to_csv(index=False), len(result.table)
+
+
+def results(settings: Settings, run_id: str) -> dict:
+    """Phase 10: everything the Results screen shows, from the saved run files only.
+
+    The same values and charts as the report (ml/report.py), plus the columns the model
+    needs (for the Predict form). NaN becomes None, so the result is valid JSON.
+    """
+    row = _row(settings, run_id)
+    if row["status"] != "done":
+        raise RunConflict(f"The results are not ready: the run is '{row['status']}'.")
+    folder = _run_dir(settings, row)
+    view = app_view(folder)
+    for key, name in (
+        ("columns", "columns.json"),
+        ("cleaning_plan", "cleaning_plan.json"),
+        ("cleaning_log", "cleaning_log.json"),
+    ):
+        path = folder / name
+        view[key] = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+    return _json_safe(view)
+
+
+def rounds(settings: Settings, run_id: str) -> list[dict]:
+    """The agent's rounds so far, from the rounds table (Phase 7): one dict per round with
+    its CV score as people read it and whether it was kept. Round 0 is the default plan."""
+    row = _row(settings, run_id)
+    task = _json(row["task_json"]) or {}
+    metric = task.get("metric")
+    found = []
+    for r in db.read_rounds(settings.database_path, run_id):
+        folds = json.loads(r["fold_scores_json"])
+        score = shown(metric, sum(folds) / len(folds)) if folds and metric else None
+        found.append(
+            {
+                "number": r["round_number"],
+                "made_by": "default plan" if r["round_number"] == 0 else "LLM",
+                "score": score,
+                "kept": bool(r["accepted"]),
+                "trained": bool(folds),
+            }
+        )
+    return found
+
+
+def test_predictions(settings: Settings, run_id: str) -> str:
+    """The test rows' true answers next to the model's answers, as safe CSV text.
+
+    Read from the predictions saved at the one test: the test set is not opened again.
+    """
+    row = _row(settings, run_id)
+    if row["status"] != "done":
+        raise RunConflict(f"The predictions are not ready: the run is '{row['status']}'.")
+    folder = _run_dir(settings, row)
+    saved = pd.read_parquet(folder / PREDICTIONS_FILE)
+    classes = json.loads((folder / "target_mapping.json").read_text(encoding="utf-8"))["classes"]
+    table = saved[["actual", "predicted"]].copy()
+    for code, label in enumerate(classes):
+        if f"p{code}" in saved.columns:
+            table[f"chance of {label}"] = saved[f"p{code}"].round(4)
+    table.insert(0, "row", saved.index)
+    return safe_table(table).to_csv(index=False)
 
 
 # ---------- for the worker ----------
@@ -845,6 +910,17 @@ def _event(settings: Settings, run_id: str, stage: str, message: str, details=No
 
 def _json(text: str | None):
     return json.loads(text) if text else None
+
+
+def _json_safe(value):
+    """NaN and infinity are not valid JSON: they become None."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    if isinstance(value, dict):
+        return {key: _json_safe(item) for key, item in value.items()}
+    if isinstance(value, list | tuple):
+        return [_json_safe(item) for item in value]
+    return value
 
 
 def _short(text: str) -> str:

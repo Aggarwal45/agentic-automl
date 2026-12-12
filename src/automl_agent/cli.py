@@ -609,6 +609,49 @@ def worker() -> None:
         typer.echo("Worker stopped.")
 
 
+APP_FILE = Path(__file__).resolve().parents[2] / "app" / "streamlit_app.py"
+
+
+def app_command_line(port: int, max_upload_mb: int) -> list[str]:
+    """Streamlit on this computer only, without Streamlit's usage statistics, toolbar and
+    Deploy button (the same values as .streamlit/config.toml)."""
+    return [
+        sys.executable,
+        "-m",
+        "streamlit",
+        "run",
+        str(APP_FILE),
+        "--server.address",
+        API_HOST,
+        "--server.port",
+        str(port),
+        "--server.maxUploadSize",
+        str(max_upload_mb),
+        "--browser.gatherUsageStats",
+        "false",
+        "--client.toolbarMode",
+        "minimal",
+    ]
+
+
+@app.command("app")
+def app_(port: Annotated[int, typer.Option(min=1, max=65535, help="The port")] = 8501) -> None:
+    """Start the Streamlit app on this computer only (127.0.0.1)."""
+    import subprocess
+
+    settings = get_settings()
+    typer.echo(f"App on http://{API_HOST}:{port} (this computer only). Ctrl+C stops it.")
+    if settings.app_mode == "local":
+        typer.echo("Local mode: start the API and the worker too, each in its own terminal:")
+        typer.echo("  uv run automl api      and      uv run automl worker")
+    else:
+        typer.echo("Demo mode: start the worker too, in another terminal: uv run automl worker")
+    try:
+        subprocess.run(app_command_line(port, settings.max_upload_mb), check=False)
+    except KeyboardInterrupt:
+        typer.echo("App stopped.")
+
+
 @app.command("check-llm")
 def check_llm() -> None:
     """Send one tiny request to each configured model. Shows success, model and speed.

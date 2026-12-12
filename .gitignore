@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+.streamlit/secrets.toml
 
 # Data and run outputs (anchored with "/" so src/automl_agent/data/ is still tracked)
 /data/

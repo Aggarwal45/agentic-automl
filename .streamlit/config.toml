@@ -1,0 +1,14 @@
+# Streamlit settings (Phase 10). `uv run automl app` passes the same values.
+
+[server]
+# This computer only: the app has no login.
+address = "127.0.0.1"
+port = 8501
+
+[client]
+# Hide Streamlit's own toolbar and Deploy button: users only need the app.
+toolbarMode = "minimal"
+
+[browser]
+# Streamlit sends usage statistics by default. Not from this app.
+gatherUsageStats = false

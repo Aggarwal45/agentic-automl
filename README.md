@@ -262,3 +262,44 @@ Safety:
   model file. Predictions clean new rows with the run's saved cleaning plan and keep the order.
 - Uploads are deleted when the run ends. Run folders and the database are in `ARTIFACTS_DIR`
   and `DATABASE_PATH` (default `artifacts/`).
+
+## Streamlit app (Phase 10)
+
+A web app for people who do not know machine learning. Start three programs, each in its
+own terminal:
+
+```bash
+uv run automl api       # the API (local mode)
+uv run automl worker    # does the work
+uv run automl app       # the app: http://127.0.0.1:8501
+```
+
+`APP_MODE=local` (default): the app calls the API at `API_URL`. `APP_MODE=demo`: the app
+calls `services/runs.py` directly, so the API is not needed (the worker still is). The screens
+use one small client (`ui/client.py`) and never know which mode is used.
+
+Screens:
+
+| Screen | What you do |
+|---|---|
+| Start | Upload a CSV or choose a sample, write your goal, set the time limit. Shows what is sent to the AI service. |
+| Confirm | Check the proposed column, kind of answer and measure (each measure explained in one line). Choose between the "Did you mean ...?" columns and, if needed, the answer to find (positive class). |
+| Leak decision | Keep or drop each column that may give the answer away. |
+| Progress | Current step, scores of each round (from the rounds table), the decision log, and Cancel. Only this part refreshes, every 2.5 seconds. |
+| Results | Best method and its test score next to a simple guess, all methods compared, charts, weak groups, what the AI changed in each round (kept or rejected), what was cleaned, and downloads: report, model, test-row predictions. |
+| Predict | Upload new rows or fill in one row. The answers keep the row order. |
+| About | How it works, its limits, and the benchmark and LLM evaluation tables, read from `benchmarks/results/results.csv` and `evals/results/final.jsonl`. |
+
+- The run is kept in the page address (`?run=<id>`), so reloading the page does not lose it.
+- Text from your data or from the AI is always shown as plain text, never as Markdown or HTML.
+- The app listens on 127.0.0.1 only and does not send Streamlit's usage statistics
+  (`.streamlit/config.toml`).
+
+Sample datasets (made when chosen, not stored in Git):
+
+- **Customer churn**: made-up demo data, with messy values on purpose ("Male", "male", "M";
+  fees stored as text like "₹1,299"). Yes/no question.
+- **Wine**: real data. Aeberhard, S. & Forina, M. (1992). Wine [Dataset]. UCI Machine Learning
+  Repository. https://doi.org/10.24432/C5PC7J. Licence CC BY 4.0. Loaded from the copy in
+  scikit-learn; the class column was renamed. One of several answers.
+- **Delivery time**: made-up demo data. A number.

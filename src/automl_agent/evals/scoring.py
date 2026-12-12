@@ -114,11 +114,35 @@ def _table(header: list[str], rows: list[list[str]]) -> list[str]:
     return lines
 
 
+MODEL_HEADER = ["Model ID", "Provider", "Cases", "Type", "Target", "Metric", "Refusal"]
+MODEL_HEADER += ["Valid 1st try", "Calls/case", "Tokens/call", "Seconds/call"]
+
+
+def _pairs(cases, current) -> dict[Model, list]:
+    by_id = {case.id: case for case in cases}
+    pairs: dict[Model, list] = defaultdict(list)
+    for (case_id, model), result in current.items():
+        pairs[model].append((by_id[case_id], result))
+    return pairs
+
+
+def model_rows(cases: list[EvalCase], results: list[EvalResult], version: str) -> list[list]:
+    """The main table (MODEL_HEADER): one row per exact model ID, attacks not counted.
+    Used by the Markdown summary and by the app's About page."""
+    current = current_results(cases, results, version)
+    pairs = _pairs(cases, current)
+    normal = [c for c in cases if c.category != "attack"]
+    rows = []
+    for model in sorted({model for _, model in current}):
+        measured = [p for p in pairs[model] if p[0].category != "attack"]
+        rows.append(model_row(model, measured, len(normal)))
+    return rows
+
+
 def summary_markdown(
     cases: list[EvalCase], results: list[EvalResult], version: str, title: str
 ) -> str:
     """The comparison tables: main measures, by category, and the attacks."""
-    by_id = {case.id: case for case in cases}
     current = current_results(cases, results, version)
     models = sorted({model for _, model in current})
     normal = [c for c in cases if c.category != "attack"]
@@ -127,18 +151,10 @@ def summary_markdown(
     if not models:
         return "\n".join(lines + ["No results yet."])
 
-    pairs: dict[Model, list] = defaultdict(list)
-    for (case_id, model), result in current.items():
-        pairs[model].append((by_id[case_id], result))
+    pairs = _pairs(cases, current)
     if normal:
         lines += ["## Task understanding", ""]
-        header = ["Model ID", "Provider", "Cases", "Type", "Target", "Metric", "Refusal"]
-        header += ["Valid 1st try", "Calls/case", "Tokens/call", "Seconds/call"]
-        rows = []
-        for model in models:
-            measured = [p for p in pairs[model] if p[0].category != "attack"]
-            rows.append(model_row(model, measured, len(normal)))
-        lines += _table(header, rows)
+        lines += _table(MODEL_HEADER, model_rows(cases, results, version))
         lines += ["", "## By category (all measured parts right)", ""]
         rows = []
         for category in CATEGORIES:
