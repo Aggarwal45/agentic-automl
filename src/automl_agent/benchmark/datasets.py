@@ -53,7 +53,11 @@ class Dataset(Strict):
     submission: Submission | None = None
     percentile: bool = False
     expected_leaks: list[str] = []
-    batch: int = Field(ge=1, le=2)
+    batch: int = Field(ge=1, le=3)
+    # Phase 12: kept hidden until the final benchmark (never used to change the project)
+    hidden: bool = False
+    # Phase 12: a file with more labelled rows uses one fixed random sample of this size
+    sample_rows: int | None = Field(default=None, ge=100)
 
     @model_validator(mode="after")
     def check_task(self) -> "Dataset":
@@ -83,8 +87,16 @@ class Dataset(Strict):
         return self.folder / "files"
 
     @property
-    def csv(self) -> Path:
+    def source_csv(self) -> Path:
+        """The downloaded file with the labelled rows."""
         return self.files_dir / self.file
+
+    @property
+    def csv(self) -> Path:
+        """The file every tool reads: the fixed sample if there is one, else the download."""
+        if self.sample_rows is not None:
+            return self.folder / f"sample_{self.sample_rows}.csv"
+        return self.source_csv
 
     @property
     def kaggle_test_csv(self) -> Path | None:

@@ -6,6 +6,7 @@ once; when the benchmark is started again, finished runs are skipped.
 """
 
 import json
+import shutil
 import time
 import traceback
 from collections.abc import Callable
@@ -89,6 +90,7 @@ class BenchmarkSettings:
     artifacts: Path = ARTIFACTS
     lock_file: Path = field(default_factory=lambda: ARTIFACTS / "benchmark.lock")
     free_memory: FreeMemory = free_memory_bytes  # tests give a fake
+    delete_model: bool = False  # Phase 12: delete AutoGluon's model folder after predicting
 
     def limit_seconds(self, dataset: Dataset) -> float:
         if self.minutes is not None:
@@ -357,43 +359,49 @@ def _autogluon_results(dataset, seed, our_run: Path, limit, settings, timer) -> 
     spec_file.write_text(json.dumps(spec, indent=2), encoding="utf-8")
     log_file = folder / "autogluon.log"
 
-    fit_timeout = autogluon_side.fit_timeout(limit)
-    timer("fit", spec_file.resolve(), log_file, fit_timeout)
-    if not Path(spec["fit_info_file"]).is_file() or not Path(spec["model_dir"]).is_dir():
-        raise autogluon_side.AutoGluonError("AutoGluon finished fitting but saved no model")
-    fit_info = json.loads(Path(spec["fit_info_file"]).read_text(encoding="utf-8"))
+    try:
+        fit_timeout = autogluon_side.fit_timeout(limit)
+        timer("fit", spec_file.resolve(), log_file, fit_timeout)
+        if not Path(spec["fit_info_file"]).is_file() or not Path(spec["model_dir"]).is_dir():
+            raise autogluon_side.AutoGluonError("AutoGluon finished fitting but saved no model")
+        fit_info = json.loads(Path(spec["fit_info_file"]).read_text(encoding="utf-8"))
 
-    # Once, and only after AutoGluon's model is saved. The target stays in this process.
-    features, test_target = open_for_other_tool(ag_dir, spec["model_dir"], dataset.target)
-    fair.write_test_features(folder, features, columns)
-    timer("predict", spec_file.resolve(), log_file, autogluon_side.PREDICT_TIMEOUT)
-    pred = pd.read_parquet(spec["predictions_file"])
-    if list(pred.index) != list(features.index):
-        raise autogluon_side.AutoGluonError("AutoGluon's predictions are not in the test row order")
+        # Once, and only after AutoGluon's model is saved. The target stays in this process.
+        features, test_target = open_for_other_tool(ag_dir, spec["model_dir"], dataset.target)
+        fair.write_test_features(folder, features, columns)
+        timer("predict", spec_file.resolve(), log_file, autogluon_side.PREDICT_TIMEOUT)
+        pred = pd.read_parquet(spec["predictions_file"])
+        if list(pred.index) != list(features.index):
+            raise autogluon_side.AutoGluonError(
+                "AutoGluon's predictions are not in the test row order"
+            )
 
-    y_test = to_codes(test_target, mapping).to_numpy()
-    y_train = to_codes(split.train[dataset.target], mapping)
-    metric, problem_type = dataset.metric, dataset.problem_type
-    score = score_predictions(pred, y_test, metric, problem_type, n_classes)
-    dummy = dummy_on_test(y_train, y_test, metric, problem_type, n_classes)
-    return {
-        "score": score,
-        "score_shown": shown(metric, score),
-        "dummy_score": dummy,
-        "dummy_shown": shown(metric, dummy),
-        "cv_score": fit_info["val_score"],
-        "model": fit_info["best_model"],
-        "seed_setting": fit_info["seed_setting"],
-        "version": f"autogluon {fit_info['autogluon_version']}",
-        "n_train": len(split.train),
-        "n_test": len(features),
-        "train_rows_hash": fair.rows_hash(split.train.index),
-        "test_rows_hash": fair.rows_hash(features.index),
-        "dropped_columns": shared["dropped"],
-        "ask_columns_dropped": shared["ask_dropped"],
-        "expected_leaks_caught": leaks_caught(dataset, shared["dropped"]),
-        "run_dir": ag_dir.as_posix(),
-    }
+        y_test = to_codes(test_target, mapping).to_numpy()
+        y_train = to_codes(split.train[dataset.target], mapping)
+        metric, problem_type = dataset.metric, dataset.problem_type
+        score = score_predictions(pred, y_test, metric, problem_type, n_classes)
+        dummy = dummy_on_test(y_train, y_test, metric, problem_type, n_classes)
+        return {
+            "score": score,
+            "score_shown": shown(metric, score),
+            "dummy_score": dummy,
+            "dummy_shown": shown(metric, dummy),
+            "cv_score": fit_info["val_score"],
+            "model": fit_info["best_model"],
+            "seed_setting": fit_info["seed_setting"],
+            "version": f"autogluon {fit_info['autogluon_version']}",
+            "n_train": len(split.train),
+            "n_test": len(features),
+            "train_rows_hash": fair.rows_hash(split.train.index),
+            "test_rows_hash": fair.rows_hash(features.index),
+            "dropped_columns": shared["dropped"],
+            "ask_columns_dropped": shared["ask_dropped"],
+            "expected_leaks_caught": leaks_caught(dataset, shared["dropped"]),
+            "run_dir": ag_dir.as_posix(),
+        }
+    finally:
+        if settings.delete_model:  # Phase 12: scores and predictions are kept, the model is not
+            shutil.rmtree(folder / "model", ignore_errors=True)
 
 
 def autogluon_side_check(step_runner) -> None:

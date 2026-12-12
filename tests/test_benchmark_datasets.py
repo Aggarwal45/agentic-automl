@@ -7,9 +7,20 @@ from automl_agent.benchmark.datasets import DatasetError, load_datasets, pick
 
 def test_all_ten_datasets_are_valid():
     found = load_datasets()
-    assert len(found) == 10
+    phase5 = {name: d for name, d in found.items() if not d.hidden}
+    assert len(phase5) == 10
+    assert all(d.batch in (1, 2) and d.sample_rows is None for d in phase5.values())
     batch_1 = sorted(name for name, d in found.items() if d.batch == 1)
     assert batch_1 == ["california", "telco", "titanic"]
+
+
+def test_the_two_hidden_datasets_of_phase_12():
+    hidden = {name: d for name, d in load_datasets().items() if d.hidden}
+    assert sorted(hidden) == ["airline_satisfaction", "student_scores"]
+    assert all(d.batch == 3 and d.sample_rows == 50_000 for d in hidden.values())
+    assert all(d.submission is None for d in hidden.values())  # never submitted to Kaggle
+    assert hidden["airline_satisfaction"].ref == "playground-series-s6e10"
+    assert hidden["student_scores"].ref == "playground-series-s6e1"
 
 
 def test_the_planned_metrics():
@@ -25,6 +36,8 @@ def test_the_planned_metrics():
         "house_prices": "rmsle",
         "california": "rmse",
         "bike_sharing": "rmsle",
+        "airline_satisfaction": "roc_auc",  # hidden (Phase 12)
+        "student_scores": "rmse",  # hidden (Phase 12)
     }
     assert {name: d.metric for name, d in found.items()} == expected
 

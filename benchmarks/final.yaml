@@ -1,0 +1,48 @@
+# Phase 12: the final benchmark. Run it with: uv run automl benchmark final
+#
+# Three variants of our tool, each from the same round 0 (the default plan):
+#   A = up to 3 LLM review rounds, B = 1 LLM round, C = no LLM (default plan only).
+# All variants get the same rows, split, folds, seed, metric and time limit. The trial
+# cap is so high that tuning ends by time only: B and C tune for the time A spends on
+# LLM rounds.
+#
+# One fixed LLM, with no fallback and no cache. The key comes from .env (GEMINI_API_KEY).
+# If this model is changed after the benchmark started, the benchmark refuses to continue.
+
+llm_provider: gemini
+llm_model: gemini-3.1-flash-lite
+
+seeds: [1, 2, 3]
+
+# variant -> the most LLM review rounds (AGENT_MAX_LLM_ROUNDS). Run in this order.
+variants:
+  C: 0
+  B: 1
+  A: 3
+
+max_trials: 100000  # tuning trials per model: in practice, tuning ends by time only
+
+# dataset -> time limit per run in minutes. The 5 known datasets use their Phase 5 limit
+# (time_limit_seconds in benchmarks/results/results.csv); the 2 hidden ones the Phase 5
+# rule (10 minutes for 20,000 rows or more). AutoGluon gets the same limit.
+minutes:
+  telco: 10
+  credit_card_fraud: 10
+  obesity: 10
+  house_prices: 5
+  california: 10
+  airline_satisfaction: 10
+  student_scores: 10
+
+# AutoGluon with more time, on its Phase 5 seed-1 inputs (same split, rows, columns, metric)
+autogluon_long:
+  datasets: [telco, credit_card_fraud, otto]
+  seed: 1
+  minutes: 30
+
+min_free_gb: 10  # stop before a run when the disk has less free space
+
+# A network or server problem of the LLM: the run is thrown away (no row), and tried
+# again from the start after a wait. After this many tries it is skipped for now.
+llm_tries: 3
+llm_wait_seconds: 300

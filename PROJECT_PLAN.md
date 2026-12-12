@@ -68,7 +68,7 @@ Targets for the final benchmark in Phase 12. They are goals, not promises.
 
 | Measure | Target |
 |---|---|
-| Normalized score against AutoGluon (defined in Phase 5) | 0.9 or more on at least 7 of 10 datasets |
+| Normalized score against AutoGluon (defined in Phase 5) | 0.9 or more on at least 5 of the 7 Phase 12 datasets |
 | Runs that finish without manual fixes | 95% or more |
 | Problem type and target detected correctly | 90% or more of the test queries |
 | Leakage traps caught | All of them |
@@ -1373,10 +1373,20 @@ All three versions start from the same round 0, and an LLM round is kept only if
 2. Give all versions the **same total training time**. B and C spend the time they save on more tuning. Otherwise the full agent could win only because it trained longer.
 3. Use one fixed LLM, with fallback and cache turned off.
 4. Freeze the code and prompts first. Create a Git tag, such as `benchmark-v1`.
-5. Use 3 seeds, the 10 datasets and the 2 datasets you kept hidden.
+5. Use 3 seeds and **7 datasets**: Telco, Credit Card Fraud, Obesity, House Prices and California Housing, plus the 2 hidden datasets: Kaggle Playground **S6E10** (Predicting Airline Satisfaction, binary, ROC AUC) and **S6E1** (Predicting Student Test Scores, regression, RMSE). The hidden datasets use one fixed random sample of 50,000 labelled rows (seed 0), the same for every version and for AutoGluon. Its row numbers are saved in `benchmarks/results/samples/`.
 6. Give the correct target in all versions. Task detection was already measured in Phase 8.
+7. Use the same time limit per dataset as Phase 5 (the hidden ones: 10 minutes, by the Phase 5 rule). Every version uses the built-in cleaning plan, so the rows are identical. Tuning ends by time only.
+8. AutoGluon: reuse the Phase 5 row of a dataset and seed only if its rows, dropped columns, metric and limit are exactly the same; else run it again. After each new AutoGluon run, keep its scores and predictions and delete its model folder.
+
+**How the run is kept honest**
+
+- One fixed LLM (`gemini-3.1-flash-lite`, set in `benchmarks/final.yaml`), never a fallback and never the default plan instead. If the daily limit is reached, the run is not saved, and the benchmark stops and says when to continue. Any other LLM problem throws the run away and tries it again; after 3 tries it is skipped for now and tried again later.
+- If the LLM model or the frozen code changes, the benchmark refuses to continue. It also stops when the disk has less than 10 GB free.
+- One command, which can be stopped and started again: `uv run automl benchmark final`. `final-status` shows the progress, and `final-summarize` writes `benchmarks/results/final_summary.md`.
 
 **Kaggle submissions with the final agent**
+
+*Not done in this Phase 12 run: only Obesity and House Prices are among the 7 datasets. Kept here for later.*
 
 Phase 5 made Kaggle submissions without the LLM. Repeat them here with version A, the full agent, after the `benchmark-v1` tag:
 
@@ -1398,7 +1408,7 @@ Phase 5 gave AutoGluon 5 or 10 minutes per run. Show how its score changes with 
 
 This adds 3 runs and about 1.6 hours. It needs no LLM calls.
 
-**Free limits:** 12 datasets × 3 seeds is 36 runs per version. With the target given and the report text skipped, A needs up to about 4 calls per run and B about 2. That is roughly 220 calls plus retries, and about 25 more for the Kaggle runs. Spread them over several days if your limit is low. The script must continue where it stopped.
+**Free limits:** 7 datasets × 3 seeds is 21 runs per version. With the target given, the built-in cleaning plan and the report text skipped, A needs up to 3 review calls per run and B 1. That is about 65 to 100 calls, and at most about 250 with retries. If the daily limit is reached, the script stops and continues the next day where it stopped.
 
 **Report**
 
@@ -1502,7 +1512,7 @@ Fill in `[X]` only with numbers from your result files.
 **Agentic AutoML Platform** | Python, scikit-learn, LightGBM, Optuna, FastAPI, Streamlit, LLM APIs
 
 - Built an LLM agent that turns a CSV and a plain-English goal into a tested, explained ML model, and improves its own pipeline plan over up to 3 rounds.
-- Benchmarked it on [12] datasets with 3 seeds on identical splits, reaching [X]% of AutoGluon's gain over a simple baseline.
+- Benchmarked it on [7] datasets (2 of them hidden until the end) with 3 seeds on identical splits, reaching [X]% of AutoGluon's gain over a simple baseline.
 - Measured the agent's value with an ablation study at equal training time: LLM planning changed the normalized score by [X], and the improvement loop by [X].
 - Created a [60]-query evaluation set and compared [3] LLMs on accuracy, valid output, tokens and speed.
 - Prevented data leakage with fold-level preprocessing, a locked test set and automatic leakage checks.

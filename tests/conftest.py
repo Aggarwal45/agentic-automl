@@ -10,7 +10,7 @@ MESSY = DATA / "messy.csv"
 
 # These shared fixtures train real models once (10 to 35 seconds). A test that uses one
 # is marked slow, so "uv run pytest -m 'not slow'" never builds them.
-SLOW_FIXTURES = {"finished_run", "run_copy", "benchmark_run", "trained"}
+SLOW_FIXTURES = {"finished_run", "run_copy", "benchmark_run", "trained", "final_run"}
 
 
 def pytest_collection_modifyitems(items):

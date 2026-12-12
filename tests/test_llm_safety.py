@@ -17,12 +17,42 @@ def imported_modules(path: Path) -> set[str]:
     return names
 
 
+# Phase 12 measures the agent, so these benchmark files may use the LLM client. Never its
+# cache, make_client (which may add the cache and a fallback) or the planner.
+PHASE_12_LLM_FILES = {"final.py", "strict_llm.py", "cli.py"}
+
+
+def imported_names(path: Path) -> set[str]:
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    return {
+        alias.name
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ImportFrom)
+        for alias in node.names
+    }
+
+
 def test_the_benchmark_never_uses_the_llm_client_or_its_cache():
     for path in (PACKAGE / "benchmark").glob("*.py"):
         imports = imported_modules(path)
+        assert "automl_agent.agent.planner" not in imports, path
+        assert not {"AnswerCache", "make_client"} & imported_names(path), path
+        if path.name in PHASE_12_LLM_FILES:
+            continue
         assert not any(name.startswith("automl_agent.agent.llm") for name in imports), path
         assert "automl_agent.agent.providers" not in imports, path
-        assert "automl_agent.agent.planner" not in imports, path
+
+
+def test_the_final_benchmark_builds_its_llm_client_without_a_cache():
+    clients = 0
+    for path in (PACKAGE / "benchmark").glob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "LLMClient":
+                clients += 1
+                cache = [k for k in node.keywords if k.arg == "cache"]
+                assert cache and isinstance(cache[0].value, ast.Constant), path
+                assert cache[0].value.value is None, path
+    assert clients == 1
 
 
 def test_no_eval_or_exec_anywhere():

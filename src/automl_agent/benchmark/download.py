@@ -6,15 +6,26 @@ environment by itself. This module never reads, prints, logs or passes the token
 
 Downloaded files are untrusted data: each zip is unpacked into a new, empty folder,
 and a file whose path would leave that folder is refused.
+
+Phase 12: a dataset with `sample_rows` and more labelled rows than that uses ONE fixed
+random sample (seed 0), the same for every version and for AutoGluon. Its row numbers
+are saved in benchmarks/results/samples/, so the sample can be checked and repeated.
 """
 
+import json
 import shutil
 import subprocess
 import zipfile
 from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 
+import pandas as pd
+
 from automl_agent.benchmark.datasets import Dataset
+from automl_agent.benchmark.fair import rows_hash
+
+SAMPLES_DIR = Path("benchmarks/results/samples")
+SAMPLE_SEED = 0
 
 KAGGLE_VERSION = "2.2.5"
 KAGGLE_COMMAND = ["uvx", "--with", "six", f"kaggle=={KAGGLE_VERSION}"]
@@ -43,9 +54,18 @@ def rules_page(dataset: Dataset) -> str:
     return f"https://www.kaggle.com/competitions/{dataset.ref}/rules"
 
 
-def download(dataset: Dataset, *, force: bool = False, runner: Runner = run_command) -> Path:
-    """Download one dataset if its CSV is not there yet. Returns the CSV path."""
-    if dataset.csv.is_file() and not force:
+def download(
+    dataset: Dataset,
+    *,
+    force: bool = False,
+    runner: Runner = run_command,
+    samples_dir: Path = SAMPLES_DIR,
+) -> Path:
+    """Download one dataset if its CSV is not there yet (and make its fixed sample).
+    Returns the path every tool reads."""
+    if dataset.source_csv.is_file() and not force:
+        if dataset.sample_rows is not None and not dataset.csv.is_file():
+            make_sample(dataset, samples_dir)
         return dataset.csv
     if dataset.folder.exists():
         shutil.rmtree(dataset.folder)
@@ -55,13 +75,60 @@ def download(dataset: Dataset, *, force: bool = False, runner: Runner = run_comm
         _download_sklearn(dataset)
     else:
         _download_openml(dataset)
-    if not dataset.csv.is_file():
+    if not dataset.source_csv.is_file():
         found = sorted(p.name for p in dataset.files_dir.glob("*"))
         raise DownloadError(
             f"{dataset.name}: the download has no file '{dataset.file}'. Found: "
             f"{', '.join(found) or 'nothing'}."
         )
+    if dataset.sample_rows is not None:
+        make_sample(dataset, samples_dir)
     return dataset.csv
+
+
+def sample_file(dataset: Dataset, samples_dir: Path = SAMPLES_DIR) -> Path:
+    return samples_dir / f"{dataset.name}_rows.json"
+
+
+def make_sample(dataset: Dataset, samples_dir: Path = SAMPLES_DIR) -> dict:
+    """Write dataset.csv: a fixed random sample of `sample_rows` rows (all rows if the file
+    has no more than that). The original row order is kept, and the text of every cell is
+    copied as it is. Saves the row numbers (0 = the first data row) and returns the info.
+    Only counts are returned: no row is ever printed."""
+    data = pd.read_csv(dataset.source_csv, dtype=str, keep_default_na=False, na_filter=False)
+    n = len(data)
+    if n > dataset.sample_rows:
+        chosen = data.sample(n=dataset.sample_rows, random_state=SAMPLE_SEED).sort_index()
+    else:
+        chosen = data
+    chosen.to_csv(dataset.csv, index=False)
+    numbers = [int(i) for i in chosen.index]
+    info = {
+        "dataset": dataset.name,
+        "source_file": dataset.file,
+        "source_rows": n,
+        "sample_rows": len(numbers),
+        "sampled": n > dataset.sample_rows,
+        "seed": SAMPLE_SEED,
+        "rows_hash": rows_hash(numbers),
+        "row_numbers": numbers,
+    }
+    samples_dir.mkdir(parents=True, exist_ok=True)
+    sample_file(dataset, samples_dir).write_text(json.dumps(info), encoding="utf-8")
+    return info
+
+
+def sample_note(dataset: Dataset, samples_dir: Path = SAMPLES_DIR) -> str:
+    """One line for the results: which rows this dataset uses."""
+    if dataset.sample_rows is None:
+        return ""
+    info = json.loads(sample_file(dataset, samples_dir).read_text(encoding="utf-8"))
+    if not info["sampled"]:
+        return f"all {info['source_rows']} rows (not sampled)"
+    return (
+        f"{info['sample_rows']} of {info['source_rows']} rows, seed {info['seed']}, "
+        f"rows {info['rows_hash']} ({sample_file(dataset, samples_dir).as_posix()})"
+    )
 
 
 def _download_kaggle(dataset: Dataset, runner: Runner) -> None:
@@ -130,7 +197,7 @@ def _download_sklearn(dataset: Dataset) -> None:
         raise DownloadError(f"{dataset.name}: unknown scikit-learn dataset '{dataset.ref}'.")
     frame = sk_datasets.fetch_california_housing(as_frame=True).frame
     dataset.files_dir.mkdir(parents=True)
-    frame.to_csv(dataset.csv, index=False)
+    frame.to_csv(dataset.source_csv, index=False)
 
 
 def _download_openml(dataset: Dataset) -> None:
@@ -138,4 +205,4 @@ def _download_openml(dataset: Dataset) -> None:
 
     frame = fetch_openml(data_id=int(dataset.ref), as_frame=True).frame
     dataset.files_dir.mkdir(parents=True)
-    frame.to_csv(dataset.csv, index=False)
+    frame.to_csv(dataset.source_csv, index=False)

@@ -91,13 +91,17 @@ def now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
-def read_results(path: str | Path = RESULTS_FILE) -> pd.DataFrame:
-    """All rows, or an empty table with the right columns."""
+def read_results(
+    path: str | Path = RESULTS_FILE,
+    columns: list[str] = COLUMNS,
+    text_columns: list[str] = TEXT_COLUMNS,
+) -> pd.DataFrame:
+    """All rows, or an empty table with the right columns. Phase 12 passes its own columns."""
     path = Path(path)
     if not path.is_file():
-        return pd.DataFrame(columns=COLUMNS)
-    rows = pd.read_csv(path, dtype=dict.fromkeys(TEXT_COLUMNS, str))
-    for column in COLUMNS:
+        return pd.DataFrame(columns=columns)
+    rows = pd.read_csv(path, dtype=dict.fromkeys(text_columns, str))
+    for column in columns:
         if column not in rows:  # a file from before a column was added
             rows[column] = ""
     # Numbers stay numbers (empty = NaN); empty text cells become "".
@@ -107,17 +111,17 @@ def read_results(path: str | Path = RESULTS_FILE) -> pd.DataFrame:
     return rows
 
 
-def append_row(path: str | Path, row: dict) -> None:
+def append_row(path: str | Path, row: dict, columns: list[str] = COLUMNS) -> None:
     """Add one row and force it to disk at once, so a crash cannot lose it."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    unknown = set(row) - set(COLUMNS)
+    unknown = set(row) - set(columns)
     if unknown:
         raise ValueError(f"Unknown result columns: {', '.join(sorted(unknown))}")
     new_file = not path.is_file()
-    values = {c: _cell(row.get(c, "")) for c in COLUMNS}
+    values = {c: _cell(row.get(c, "")) for c in columns}
     with open(path, "a", newline="", encoding="utf-8") as file:
-        writer = csv.DictWriter(file, fieldnames=COLUMNS)
+        writer = csv.DictWriter(file, fieldnames=columns)
         if new_file:
             writer.writeheader()
         writer.writerow(values)
@@ -181,6 +185,8 @@ def autogluon_seconds_from_files(run_dir: str) -> float | str:
 def _cell(value):
     if isinstance(value, dict | list):
         return json.dumps(value)
+    if isinstance(value, float) and pd.isna(value):
+        return ""  # a missing number is an empty cell, never the text "nan"
     return value
 
 

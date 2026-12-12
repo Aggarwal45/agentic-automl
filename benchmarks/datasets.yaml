@@ -11,7 +11,12 @@
 #         never uploaded.
 # expected_leaks: only used to CHECK that the leakage checks found these columns by
 #         themselves. They are never dropped because they are listed here.
-# batch:  1 = Titanic, Telco, California (run first). 2 = the other 7.
+# batch:  1 = Titanic, Telco, California (run first). 2 = the other 7. 3 = hidden (Phase 12).
+# hidden: kept away until Phase 12, so no change to the project was made to fit them.
+# sample_rows: a file with more labelled rows uses one fixed random sample of this size
+#         (seed 0, row numbers saved in benchmarks/results/samples/). Phase 12 only.
+#         Hidden tasks: the target is the column of sample_submission.csv; the metric is
+#         ROC AUC (binary) or RMSE (regression). They are not submitted to Kaggle.
 
 datasets:
   - name: titanic
@@ -157,3 +162,32 @@ datasets:
     percentile: true
     expected_leaks: [casual, registered]
     batch: 2
+
+  - name: airline_satisfaction
+    source: kaggle_competition
+    ref: playground-series-s6e10
+    file: train.csv
+    target: satisfaction
+    problem_type: binary
+    positive_label: "True"
+    metric: roc_auc
+    split: stratified
+    what_it_tests: Hidden dataset (Playground S6E10), never used before Phase 12
+    licence: Kaggle Playground data. Accept the rules at https://www.kaggle.com/competitions/playground-series-s6e10/rules
+    hidden: true
+    sample_rows: 50000
+    batch: 3
+
+  - name: student_scores
+    source: kaggle_competition
+    ref: playground-series-s6e1
+    file: train.csv
+    target: exam_score
+    problem_type: regression
+    metric: rmse
+    split: random
+    what_it_tests: Hidden dataset (Playground S6E1), never used before Phase 12
+    licence: Kaggle Playground data. Accept the rules at https://www.kaggle.com/competitions/playground-series-s6e1/rules
+    hidden: true
+    sample_rows: 50000
+    batch: 3
