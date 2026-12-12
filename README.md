@@ -2,7 +2,7 @@
 
 [![checks](https://github.com/Aggarwal45/agentic-automl/actions/workflows/ci.yml/badge.svg)](https://github.com/Aggarwal45/agentic-automl/actions/workflows/ci.yml)
 
-**Try it:** [public demo](https://agentic-automl-7deh5zjstdmlnx7mrvuzu4.streamlit.app/). Open a
+**Try it:** [public demo](https://agentic-automl.streamlit.app/). Open a
 finished example at once, or run a sample dataset in under 3 minutes. The free app sleeps
 when nobody uses it, so the first visit may take a minute to wake it up.
 
