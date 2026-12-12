@@ -1,5 +1,6 @@
 """Phase 11: the deployment files keep their promises (no Docker needed to check this)."""
 
+import re
 from pathlib import Path
 
 import yaml
@@ -83,3 +84,17 @@ def test_ci_runs_lint_tests_and_the_image_build_without_keys_or_push():
         assert command in steps
     assert "secrets." not in workflow and "docker push" not in workflow
     assert "docker/login" not in workflow
+
+
+def test_setup_uv_is_pinned_to_a_full_version():
+    """Bug found in the first CI run: "Unable to resolve action astral-sh/setup-uv@v10".
+    setup-uv publishes major tags only up to v7; newer releases exist only as full
+    versions (v10.4.2), so the workflow must name one."""
+    found = yaml.safe_load(text(".github/workflows/ci.yml"))
+    uses = [
+        step["uses"] for job in found["jobs"].values() for step in job["steps"] if "uses" in step
+    ]
+    setup_uv = [u for u in uses if u.startswith("astral-sh/setup-uv@")]
+    assert setup_uv, "the workflow must install uv with astral-sh/setup-uv"
+    for ref in setup_uv:
+        assert re.fullmatch(r"astral-sh/setup-uv@v\d+\.\d+\.\d+", ref), ref

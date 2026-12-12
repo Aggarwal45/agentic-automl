@@ -16,7 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      # setup-uv has no major tags like v10 (only v1 to v7): give the full version.
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           version: "0.10.11"
           enable-cache: true
