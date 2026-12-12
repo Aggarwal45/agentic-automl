@@ -1,4 +1,4 @@
-# TEMPORARY (Phase 11): find why Python crashes at exit on Linux (exit code -6).
+# TEMPORARY (Phase 11): check on Linux that the crash at exit (code -6) is fixed.
 # Runs only on the branch diagnose-exit-crash. Delete this file and .github/diagnose/
 # once the cause is fixed.
 name: diagnose exit crash
@@ -27,9 +27,9 @@ jobs:
         run: |
           uv sync --locked
           sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
-      - name: The failing test, 10 times
+      - name: The once-failing test, 20 times
         run: |
-          for i in $(seq 1 10); do
+          for i in $(seq 1 20); do
             uv run pytest -q tests/test_evaluator.py -k after_a_restart 2>&1 | tail -1
           done
       - name: Diagnosis

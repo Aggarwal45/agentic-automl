@@ -7,12 +7,12 @@ settings and its threshold are saved.
 """
 
 import hashlib
-import io
 import json
 from datetime import UTC, datetime
 from pathlib import Path
 
 import pandas as pd
+import pyarrow as pa
 
 from automl_agent.data.splitter import LOCKED_DIR, SPLIT_FILE, TEST_FILE
 
@@ -42,7 +42,11 @@ def open_test_set(run_dir: str | Path) -> pd.DataFrame:
     if hashlib.sha256(content).hexdigest() != expected:
         raise TestSetError("The test set file was changed after the split. It cannot be used.")
 
-    test = pd.read_parquet(io.BytesIO(content))
+    # pa.BufferReader, not io.BytesIO: pyarrow reads the bytes in its own C++ code. With a
+    # Python file object, its background threads call back into Python, and on Linux the
+    # process then sometimes crashed at exit ("terminate called without an active
+    # exception", exit code -6). Found by the Phase 11 Linux CI.
+    test = pd.read_parquet(pa.BufferReader(content))
     record = {"opened_at": datetime.now(UTC).isoformat(timespec="seconds"), "rows": len(test)}
     try:
         with open(run_dir / OPENED_FILE, "x", encoding="utf-8") as file:

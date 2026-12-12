@@ -123,3 +123,35 @@ def test_the_evaluator_has_exactly_one_public_function():
     text = source_files()[READER]
     public = re.findall(r"^def ([a-z]\w*)", text, flags=re.MULTILINE)
     assert public == ["open_test_set"]
+
+
+# ---------- Linux: no crash at exit (Phase 11) ----------
+
+PYTHON_FILE_READ = re.compile(r"read_(parquet|table)\(\s*(io\.)?BytesIO")
+
+
+def test_the_test_set_is_read_without_a_python_file_object(run_dir, monkeypatch):
+    """Bug found on Linux CI: with io.BytesIO, pyarrow's background threads call back into
+    Python, and the process sometimes crashed at exit ("terminate called without an active
+    exception", code -6). pa.BufferReader keeps the whole read inside pyarrow."""
+    import pyarrow as pa
+
+    from automl_agent.ml import evaluator
+
+    seen = []
+    real = evaluator.pd.read_parquet
+
+    def spy(source, *args, **options):
+        seen.append(source)
+        return real(source, *args, **options)
+
+    monkeypatch.setattr(evaluator.pd, "read_parquet", spy)
+    test = open_test_set(run_dir)
+    assert len(test) > 0
+    (source,) = seen
+    assert isinstance(source, pa.BufferReader)
+
+
+def test_no_module_reads_parquet_from_a_python_file_object():
+    found = [name for name, text in source_files().items() if PYTHON_FILE_READ.search(text)]
+    assert found == []
