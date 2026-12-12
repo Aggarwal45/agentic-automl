@@ -74,6 +74,7 @@ def formula_frame(n: int = 300) -> pd.DataFrame:
     )
 
 
+@pytest.mark.slow
 def test_explore_catches_the_total_equals_a_plus_b_trap(tmp_path, monkeypatch):
     monkeypatch.setenv("COLUMNS", "300")
     csv = write_csv(tmp_path / "sales.csv", formula_frame())
@@ -88,6 +89,7 @@ def test_explore_catches_the_total_equals_a_plus_b_trap(tmp_path, monkeypatch):
     assert not list((tmp_path / "out").rglob("opened.json"))
 
 
+@pytest.mark.slow
 def test_explore_options_for_type_split_column_and_seed(tmp_path, monkeypatch):
     monkeypatch.setenv("COLUMNS", "300")
     frame = formula_frame().drop(columns=["a", "b"])
@@ -140,6 +142,7 @@ def write_plan(path, **parts) -> str:
     return str(path)
 
 
+@pytest.mark.slow
 def test_train_prints_the_comparison_table(tmp_path, monkeypatch):
     monkeypatch.setenv("COLUMNS", "300")
     csv = write_csv(tmp_path / "churn.csv", churn_frame(labels=("yes", "no")))
@@ -153,6 +156,7 @@ def test_train_prints_the_comparison_table(tmp_path, monkeypatch):
     assert not list((tmp_path / "out").rglob("opened.json"))
 
 
+@pytest.mark.slow
 def test_train_stops_and_prints_the_exact_command_for_the_positive_class(tmp_path, monkeypatch):
     monkeypatch.setenv("COLUMNS", "300")
     csv = write_csv(tmp_path / "churn.csv", churn_frame())
@@ -165,6 +169,7 @@ def test_train_stops_and_prints_the_exact_command_for_the_positive_class(tmp_pat
     assert "Traceback" not in result.output
 
 
+@pytest.mark.slow
 def test_train_stops_and_prints_the_command_for_a_suspicious_column(tmp_path, monkeypatch):
     monkeypatch.setenv("COLUMNS", "300")
     frame = churn_frame(labels=("yes", "no"))
@@ -178,6 +183,7 @@ def test_train_stops_and_prints_the_command_for_a_suspicious_column(tmp_path, mo
     assert "change its --drop to --keep" in result.output
 
 
+@pytest.mark.slow
 def test_train_with_a_bad_plan_or_metric_gives_a_message_not_a_crash(tmp_path):
     csv = write_csv(tmp_path / "churn.csv", churn_frame(labels=("yes", "no")))
     bad = write_plan(tmp_path / "bad.json", models=["svm"])
@@ -193,6 +199,7 @@ def test_train_with_a_bad_plan_or_metric_gives_a_message_not_a_crash(tmp_path):
 # ---------- run, predict, report ----------
 
 
+@pytest.mark.slow
 def test_run_then_predict_then_report(tmp_path, monkeypatch):
     monkeypatch.setenv("COLUMNS", "300")
     frame = churn_frame(n=240, labels=("yes", "no"))
@@ -237,6 +244,7 @@ def test_run_stops_and_prints_the_run_command_for_the_positive_class(tmp_path, m
     assert expected in result.output
 
 
+@pytest.mark.slow
 def test_predict_with_a_missing_column_gives_a_message_not_a_crash(tmp_path, monkeypatch):
     monkeypatch.setenv("COLUMNS", "300")
     frame = churn_frame(labels=("yes", "no"))

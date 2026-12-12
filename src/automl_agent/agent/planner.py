@@ -18,7 +18,7 @@ import pandas as pd
 from pydantic import BaseModel
 
 from automl_agent.agent.default_plan import default_task, metric_rule
-from automl_agent.agent.llm_base import InvalidAnswer
+from automl_agent.agent.llm_base import InvalidAnswer, Message
 from automl_agent.agent.llm_client import Answer, LLMClient, parse_json
 from automl_agent.agent.profile_text import (
     compact_profile,
@@ -69,18 +69,7 @@ class Planner:
 
     def understand(self, profile: DatasetProfile, data: pd.DataFrame) -> TaskSpec:
         """The task from the goal. Raises PlanningError if neither LLM nor rules find it."""
-        name = "understand_task"
-
-        def check(text: str) -> TaskSpec:
-            task = parse_json(text, TaskSpec)
-            errors = check_task_against_data(task, profile, data)
-            if errors:
-                raise InvalidAnswer(errors)
-            return task
-
-        parts = {"goal": self.goal, "schema": schema_text(TaskSpec)}
-        header = [f"{profile.rows} rows, {profile.n_columns} columns. One line per column:"]
-        answer = self._ask(name, lines_from_profile(profile), header, parts, check)
+        answer = self.ask_task(profile, data)
         if answer.value is not None:
             task, note = metric_rule(answer.value, self.goal, profile, data)
             if note:
@@ -95,6 +84,28 @@ class Planner:
                 + "\nName the column to predict with --target COLUMN."
             )
         return task
+
+    def ask_task(self, profile: DatasetProfile, data: pd.DataFrame) -> Answer[TaskSpec]:
+        """Only the LLM part of understand: the answer after all checks, or no value.
+
+        The evaluation (evals/runner.py) uses this too, so it measures exactly the prompt
+        and the checks of a real run, without the default rules.
+        """
+
+        def check(text: str) -> TaskSpec:
+            task = parse_json(text, TaskSpec)
+            errors = check_task_against_data(task, profile, data)
+            if errors:
+                raise InvalidAnswer(errors)
+            return task
+
+        return self._ask("understand_task", self.task_messages(profile), check)
+
+    def task_messages(self, profile: DatasetProfile) -> list[Message]:
+        """The exact messages of understand_task, without asking (also for show-profile)."""
+        parts = {"goal": self.goal, "schema": schema_text(TaskSpec)}
+        header = [f"{profile.rows} rows, {profile.n_columns} columns. One line per column:"]
+        return self._messages("understand_task", lines_from_profile(profile), header, parts)
 
     def user_task(self) -> None:
         self.decisions.append(Decision(step="understand_task", source="user"))
@@ -124,7 +135,8 @@ class Planner:
             "default_plan": _safe_json(default.model_dump_json(exclude_defaults=True)),
         }
         header = [f"{profile.rows} rows, {profile.n_columns} columns. One line per column:"]
-        answer = self._ask(name, lines_from_profile(profile), header, parts, check)
+        messages = self._messages(name, lines_from_profile(profile), header, parts)
+        answer = self._ask(name, messages, check)
         return answer.value if answer.value is not None else default
 
     def user_cleaning_plan(self) -> None:
@@ -132,11 +144,13 @@ class Planner:
 
     # ---------- shared ----------
 
-    def _ask(self, name: str, lines, header: list[str], parts: dict, check) -> Answer:
-        version = prompt_version(name)
+    def _messages(self, name: str, lines, header: list[str], parts: dict) -> list[Message]:
         budget = dataset_budget(name, self.max_input_tokens, **parts)
         dataset = compact_profile(header, lines, budget)
-        messages = build_messages(name, dataset=dataset, **parts)
+        return build_messages(name, dataset=dataset, **parts)
+
+    def _ask(self, name: str, messages: list[Message], check) -> Answer:
+        version = prompt_version(name)
         answer = self.client.ask(name, version, messages, check)
         self.decisions.append(
             Decision(

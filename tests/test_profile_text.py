@@ -97,6 +97,7 @@ def otto_like(rows: int = 60) -> pd.DataFrame:
     return pd.DataFrame(data, dtype="str")
 
 
+@pytest.mark.slow
 def test_similar_columns_are_grouped_when_the_text_is_too_long():
     lines = lines_from_profile(profile_dataframe(otto_like()))
     text = compact_profile(["60 rows"], lines, 600)

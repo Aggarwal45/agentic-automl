@@ -54,6 +54,7 @@ def test_second_open_raises(run_dir):
         open_test_set(run_dir)
 
 
+@pytest.mark.slow
 def test_second_open_raises_after_a_restart(run_dir):
     """Each call runs in a new Python process, so nothing is remembered in memory."""
     script = (

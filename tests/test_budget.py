@@ -153,6 +153,7 @@ def test_no_trial_starts_when_the_end_does_not_fit(monkeypatch):
 # ---------- a real run ends within its limit plus 10% ----------
 
 
+@pytest.mark.slow
 def test_a_real_run_ends_within_its_limit_plus_ten_percent(tmp_path):
     limit = 30
     csv = tmp_path / "churn.csv"
@@ -189,6 +190,7 @@ def test_restart_starts_the_clock_again():
     assert budget.before_start == 100
 
 
+@pytest.mark.slow
 def test_loading_and_the_split_do_not_use_the_time_limit(tmp_path, monkeypatch):
     """Loading a large file must not use up the limit: AutoGluon's starts after it too."""
     offset = [0.0]

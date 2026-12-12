@@ -101,6 +101,7 @@ def test_cleaning_does_not_change_the_input(messy_raw):
 # ---------- change 7: decisions are saved and reused ----------
 
 
+@pytest.mark.slow
 def test_one_row_alone_is_cleaned_like_inside_the_full_file(messy_raw):
     plan = train_clean(messy_raw, target="Churn").plan
     saved = CleaningPlan.model_validate_json(plan.model_dump_json())

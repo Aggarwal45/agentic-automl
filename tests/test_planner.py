@@ -156,6 +156,7 @@ def test_the_longest_column_name_in_the_goal_wins(goal, expected):
     assert column_named_in(goal, ["Charges", "Monthly_Charges", "id"]) == expected
 
 
+@pytest.mark.slow
 def test_a_wide_table_stays_below_the_input_limit():
     rng = np.random.default_rng(0)
     data = pd.DataFrame(

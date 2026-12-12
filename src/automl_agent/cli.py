@@ -32,7 +32,9 @@ from automl_agent.data.cleaner import (
 from automl_agent.data.explore import ExploreError, ExploreResult, explore_file, new_run_id
 from automl_agent.data.loader import LoadError, load_csv
 from automl_agent.data.profiler import ColumnProfile, DatasetProfile, profile_dataframe
+from automl_agent.data.safe_csv import write_safe_csv
 from automl_agent.data.splitter import SplitError
+from automl_agent.evals.cli import app as evals_app
 from automl_agent.ml.export import ModelFileError
 from automl_agent.ml.final_test import FinalTestError
 from automl_agent.ml.metrics import NAMES, shown
@@ -54,6 +56,7 @@ from automl_agent.services.db import read_calls
 
 app = typer.Typer(help="Agentic AutoML command line.", no_args_is_help=True)
 app.add_typer(benchmark_app, name="benchmark")
+app.add_typer(evals_app, name="evals")
 
 
 @app.callback()
@@ -527,7 +530,7 @@ def predict(
     except (LoadError, CleaningError, PredictError, ModelFileError) as error:
         typer.echo(f"Error: {error}", err=True)
         raise typer.Exit(code=1) from None
-    result.table.to_csv(out, index=False, encoding="utf-8")
+    write_safe_csv(result.table, out)  # no cell can run as a spreadsheet formula
     console = Console(width=max(Console().width, 120))
     console.print(Text(f"{len(result.table):,} rows predicted, in the same order as {file.name}."))
     predicted = result.table[result.column]

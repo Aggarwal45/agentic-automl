@@ -2,6 +2,7 @@
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from automl_agent.ml.results import bootstrap, fairness, overfit_check, scores_on_test
 from automl_agent.ml.target import TargetMapping
@@ -27,6 +28,7 @@ def binary_predictions(n=200, seed=0) -> pd.DataFrame:
     )
 
 
+@pytest.mark.slow
 def test_binary_scores_details_and_the_simple_guess():
     pred = binary_predictions()
     dummy = {"class_shares": [0.5, 0.5]}
@@ -42,6 +44,7 @@ def test_binary_scores_details_and_the_simple_guess():
     assert (yes["class"], yes["rows"]) == ("Yes", int((pred.actual_code == 1).sum()))
 
 
+@pytest.mark.slow
 def test_the_range_is_repeatable_with_the_same_seed():
     pred = binary_predictions()
     args = ("roc_auc", "binary", BINARY, {"class_shares": [0.5, 0.5]})

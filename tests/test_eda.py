@@ -36,6 +36,7 @@ def explore(data: pd.DataFrame, tmp_path, problem_type="binary"):
     return result, summary
 
 
+@pytest.mark.slow
 def test_plots_and_numbers_are_saved(data, tmp_path):
     result, summary = explore(data, tmp_path)
     eda = tmp_path / "run" / "eda"
@@ -50,6 +51,7 @@ def test_plots_and_numbers_are_saved(data, tmp_path):
     assert set(saved["plots"]) == {p.name for p in eda.glob("*.png")}
 
 
+@pytest.mark.slow
 def test_at_most_12_column_plots_chosen_by_score(data, tmp_path):
     _, summary = explore(data, tmp_path)
     column_plots = sorted((tmp_path / "run" / "eda").glob("column_*.png"))
@@ -58,6 +60,7 @@ def test_at_most_12_column_plots_chosen_by_score(data, tmp_path):
     assert summary.plots["column_01.png"] == "when"
 
 
+@pytest.mark.slow
 def test_eda_uses_training_rows_only(data, tmp_path):
     # A marker value placed only in rows that end in the test set never reaches the EDA.
     cfg = SplitConfig(target="y", problem_type="binary", split="stratified", seed=0)
@@ -69,12 +72,14 @@ def test_eda_uses_training_rows_only(data, tmp_path):
     assert "999999" not in (tmp_path / "run" / "eda" / "eda.json").read_text(encoding="utf-8")
 
 
+@pytest.mark.slow
 def test_small_class_share_gives_a_warning(data, tmp_path):
     data["y"] = (np.arange(N) % 10 == 0).astype(int)  # 10% ones
     _, summary = explore(data, tmp_path)
     assert any("10%" in warning for warning in summary.warnings)
 
 
+@pytest.mark.slow
 def test_regression_target_is_described(data, tmp_path):
     data["y"] = data["num_1"] * 3 + 10
     _, summary = explore(data, tmp_path, problem_type="regression")
@@ -83,6 +88,7 @@ def test_regression_target_is_described(data, tmp_path):
     assert summary.outliers["price $x^2$"] > 0
 
 
+@pytest.mark.slow
 def test_large_data_is_plotted_from_a_sample_and_described_from_all_rows(
     data, tmp_path, monkeypatch
 ):

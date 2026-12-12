@@ -57,12 +57,14 @@ def train(path, tmp_path, **options):
     )
 
 
+@pytest.mark.slow
 def test_normal_mode_asks_about_casual_and_registered(bike_csv, tmp_path):
     with pytest.raises(DecisionsNeeded) as needed:
         train(bike_csv, tmp_path)
     assert {"casual", "registered"} <= set(needed.value.leak_columns)
 
 
+@pytest.mark.slow
 def test_benchmark_mode_drops_them_and_logs_it(bike_csv, tmp_path):
     result = train(bike_csv, tmp_path, auto_drop_asked=True)
     assert {"casual", "registered"} <= set(result.dropped)

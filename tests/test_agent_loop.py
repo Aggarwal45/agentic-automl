@@ -324,6 +324,7 @@ def test_the_decision_log_is_saved_in_plain_language_and_in_sqlite(context):
 # ---------- end to end: training rows only, never a test score ----------
 
 
+@pytest.mark.slow
 def test_a_real_run_reviews_training_rows_only_and_never_a_test_score(tmp_path, monkeypatch):
     monkeypatch.undo()  # real details: out-of-fold predictions, error groups, importance
     data = churn_data(300)

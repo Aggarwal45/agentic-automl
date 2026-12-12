@@ -106,6 +106,7 @@ def invoke(*args: str, input: str | None = None):
     return CliRunner().invoke(cli.app, list(args), input=input)
 
 
+@pytest.mark.slow
 def test_a_run_from_only_a_csv_and_a_goal(tmp_path, fake):
     out = tmp_path / "out"
     result = invoke(
@@ -207,6 +208,7 @@ def test_a_task_that_does_not_fit_the_options_is_an_error(tmp_path, fake):
     assert "Traceback" not in result.output
 
 
+@pytest.mark.slow
 def test_without_an_llm_the_rules_use_the_column_named_in_the_goal(tmp_path):
     out = tmp_path / "out"
     csv = churn_csv(tmp_path, labels=(1, 0), target="survived")
@@ -246,6 +248,7 @@ def test_a_choice_needed_prints_a_command_that_keeps_task_and_cleaning(tmp_path)
     assert "--positive-label left" in result.output
 
 
+@pytest.mark.slow
 def test_target_without_goal_never_creates_an_llm_client(tmp_path, monkeypatch):
     def no_client(*args, **kwargs):
         raise AssertionError("no LLM client may be created without --query")

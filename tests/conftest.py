@@ -8,6 +8,16 @@ from automl_agent.data.loader import load_csv
 DATA = Path(__file__).parent / "data"
 MESSY = DATA / "messy.csv"
 
+# These shared fixtures train real models once (10 to 35 seconds). A test that uses one
+# is marked slow, so "uv run pytest -m 'not slow'" never builds them.
+SLOW_FIXTURES = {"finished_run", "run_copy", "benchmark_run", "trained"}
+
+
+def pytest_collection_modifyitems(items):
+    for item in items:
+        if SLOW_FIXTURES & set(getattr(item, "fixturenames", ())):
+            item.add_marker(pytest.mark.slow)
+
 
 @pytest.fixture
 def messy_raw() -> pd.DataFrame:

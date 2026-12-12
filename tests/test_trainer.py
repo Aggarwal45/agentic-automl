@@ -76,6 +76,7 @@ def test_a_failing_model_is_reported_and_the_others_finish(run, monkeypatch):
     assert [results[m].status for m in ("dummy", "linear", "lightgbm")] == ["ok"] * 3
 
 
+@pytest.mark.slow
 def test_the_same_seed_gives_the_same_scores(run):
     every = plan("linear", "random_forest", "xgboost", "lightgbm", "catboost")
     first = train(*run, every)

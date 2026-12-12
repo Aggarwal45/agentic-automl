@@ -160,6 +160,7 @@ def test_the_final_test_refuses_to_run_before_the_winner_is_saved(tmp_path):
     assert not (explored.run_dir / "locked" / "opened.json").exists()
 
 
+@pytest.mark.slow
 def test_an_unknown_sensitive_column_stops_before_tuning(tmp_path):
     from tests.conftest import churn_data
 
@@ -227,6 +228,7 @@ def test_rebuilding_the_threshold_table_changes_neither_the_threshold_nor_the_te
     assert "What if the model said" in path.read_text(encoding="utf-8")
 
 
+@pytest.mark.slow
 def test_a_regression_run_has_no_threshold_table(tmp_path):
     import numpy as np
 

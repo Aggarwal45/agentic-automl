@@ -59,6 +59,7 @@ def only_run_folder(path):
     return next((path.parent / "out" / "runs").iterdir())
 
 
+@pytest.mark.slow
 def test_a_column_marked_ask_stops_training_until_the_user_chooses(shop_csv):
     with pytest.raises(DecisionsNeeded) as stopped:
         run(shop_csv)
@@ -67,6 +68,7 @@ def test_a_column_marked_ask_stops_training_until_the_user_chooses(shop_csv):
     assert not (only_run_folder(shop_csv) / "training").exists()  # nothing was trained
 
 
+@pytest.mark.slow
 def test_keep_or_drop_only_for_columns_that_were_asked_about(shop_csv):
     with pytest.raises(TrainError, match="Not one of them: x"):
         run(shop_csv, keep=["x"])
@@ -74,6 +76,7 @@ def test_keep_or_drop_only_for_columns_that_were_asked_about(shop_csv):
         run(shop_csv, keep=["score_after"], drop=["score_after"])
 
 
+@pytest.mark.slow
 def test_every_fit_sees_only_its_folds_training_rows_and_allowed_columns(shop_csv, monkeypatch):
     """The proof for rule 2: a spy on the first pipeline step records what it is fitted on.
 
@@ -107,6 +110,7 @@ def test_every_fit_sees_only_its_folds_training_rows_and_allowed_columns(shop_cs
     assert columns == {"x", "city"}
 
 
+@pytest.mark.slow
 def test_excluded_columns_are_reported_with_reasons(shop_csv):
     result = run(shop_csv, drop=["score_after"])
     excluded = result.recipe.excluded
@@ -116,6 +120,7 @@ def test_excluded_columns_are_reported_with_reasons(shop_csv):
     assert excluded["score_after"].startswith("you chose to drop it")
 
 
+@pytest.mark.slow
 def test_a_kept_column_is_used(shop_csv):
     result = run(shop_csv, keep=["score_after"])
     assert "score_after" in result.recipe.rules
@@ -123,6 +128,7 @@ def test_a_kept_column_is_used(shop_csv):
     assert linear.mean > 0.99  # the leak is real: that is why we asked
 
 
+@pytest.mark.slow
 def test_benchmark_mode_drops_ask_columns_but_respects_keep(shop_csv):
     result = run(shop_csv, auto_drop_asked=True)
     assert result.dropped == ["score_after"]
@@ -134,6 +140,7 @@ def test_benchmark_mode_drops_ask_columns_but_respects_keep(shop_csv):
     assert kept.dropped == [] and "score_after" in kept.recipe.rules
 
 
+@pytest.mark.slow
 def test_the_test_set_is_never_opened(shop_csv, monkeypatch):
     def forbidden(*args, **kwargs):
         raise AssertionError("the test set was opened")
@@ -143,6 +150,7 @@ def test_the_test_set_is_never_opened(shop_csv, monkeypatch):
     assert not (result.run_dir / "locked" / "opened.json").exists()
 
 
+@pytest.mark.slow
 def test_results_and_decisions_are_saved(shop_csv):
     result = run(shop_csv, drop=["score_after"])
     folder = result.run_dir
@@ -160,6 +168,7 @@ def test_results_and_decisions_are_saved(shop_csv):
     assert len(training["models"][1]["fold_scores"]) == training["n_folds"]
 
 
+@pytest.mark.slow
 def test_unclear_classes_stop_and_ask_for_the_positive_class(tmp_path):
     rng = np.random.default_rng(1)
     x = rng.normal(size=200)
@@ -175,6 +184,7 @@ def test_unclear_classes_stop_and_ask_for_the_positive_class(tmp_path):
     assert result.mapping.classes == ["stayed", "left"]
 
 
+@pytest.mark.slow
 def test_a_bad_plan_lists_every_problem(shop_csv):
     bad = PipelinePlan(
         models=["linear"],

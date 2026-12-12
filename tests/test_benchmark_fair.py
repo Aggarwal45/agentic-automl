@@ -293,6 +293,7 @@ def test_a_short_step_is_timed_to_the_millisecond():
     assert row["over_limit"] == "no"
 
 
+@pytest.mark.slow
 def test_a_dataset_without_enough_memory_is_skipped_and_the_others_go_on(tmp_path, monkeypatch):
     monkeypatch.setattr(datasets_module, "DATA_DIR", tmp_path / "data")
     monkeypatch.setattr(runner, "DEFAULT_PLAN", PipelinePlan(models=["linear"], rationale="t"))

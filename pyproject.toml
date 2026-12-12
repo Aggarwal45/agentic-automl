@@ -45,6 +45,8 @@ module-name = "automl_agent"
 testpaths = ["tests"]
 # Temporary test files go to a folder inside the project (ignored by Git).
 addopts = "--basetemp=.pytest_tmp"
+# Quick run without the tests that train real models: uv run pytest -m "not slow"
+markers = ["slow: trains real models or reads big files (over about 2 seconds)"]
 
 [tool.ruff]
 line-length = 100
