@@ -119,9 +119,12 @@ class Agent:
         database: str | Path | None = None,
         first_made_by: str = "default plan",
         on_start=None,
+        on_event=None,
     ):
         """on_start(run_dir) is called once the run folder exists (the planner saves
-        its decisions there, so the report can show them)."""
+        its decisions there, so the report can show them).
+        on_event(stage, message) (Phase 9): each line of the decision log as it happens,
+        so a frontend can show it live. stage is "reviewing" or "training"."""
         self.client = client
         self.goal = goal
         self.max_input_tokens = max_input_tokens
@@ -129,6 +132,7 @@ class Agent:
         self.database = database
         self.first_made_by = first_made_by
         self.on_start = on_start
+        self.on_event = on_event or (lambda stage, message: None)
         self.log: AgentLog | None = None
         self.details: dict[int, dict] = {}  # round number -> details of its best model
         self.seen = ""  # the text of the last review question
@@ -153,6 +157,7 @@ class Agent:
         try:
             for number in range(1, self.max_llm_rounds + 1):
                 self._check_can_start(context, last_seconds)
+                self.on_event("reviewing", f"Round {number}: the LLM reviews the results.")
                 answer, plan = self._review(context, best, best_number)
                 if plan_key(plan) in tried:
                     raise Stop(
@@ -179,6 +184,8 @@ class Agent:
         except Stop as stop:
             self.log.stop_code, self.log.stop_reason = stop.code, stop.reason
         self.log.best_round = best_number
+        stopped = f"Stopped: {self.log.stop_reason} Best plan: round {best_number}."
+        self.on_event("training", stopped)
         self._save(context.run_dir)
         return best
 
@@ -205,6 +212,7 @@ class Agent:
         review: Review = answer.value[0]
         made_by = f"{answer.provider} ({answer.model})"
         changes = [Change(what=describe(c), why=self._marked(c.reason)) for c in review.changes]
+        self.on_event("training", f"Round {number}: training the new plan on the same folds.")
         try:
             result = train_plan(plan)
         except TrainError as error:
@@ -367,6 +375,7 @@ class Agent:
 
     def _add(self, context, record: RoundRecord, result: PlanResult | None, plan=None) -> None:
         self.log.rounds.append(record)
+        self.on_event("training", "\n".join(round_lines(record.model_dump())))
         plan = result.plan if result is not None else plan
         folder = context.run_dir / ROUNDS_FOLDER
         folder.mkdir(exist_ok=True)
@@ -392,14 +401,18 @@ class Agent:
 
 def log_lines(log: dict) -> list[str]:
     """The decision log in plain language, for the terminal and the facts."""
-    lines = []
-    for r in log["rounds"]:
-        lines.append(f"Round {r['number']} ({r['made_by']}):")
-        if r["diagnosis"]:
-            lines.append(f"  Diagnosis: {r['diagnosis']}")
-        for c in r["changes"]:
-            lines.append(f"  Change: {c['what']}. Why: {c['why']}")
-        lines.append(f"  Result: {r['outcome']}")
+    lines = [line for r in log["rounds"] for line in round_lines(r)]
     lines.append(f"Stopped: {log['stop_reason']}")
     lines.append(f"Best plan: round {log['best_round']}.")
+    return lines
+
+
+def round_lines(r: dict) -> list[str]:
+    """The decision log lines of one round (a RoundRecord as a dict)."""
+    lines = [f"Round {r['number']} ({r['made_by']}):"]
+    if r["diagnosis"]:
+        lines.append(f"  Diagnosis: {r['diagnosis']}")
+    for c in r["changes"]:
+        lines.append(f"  Change: {c['what']}. Why: {c['why']}")
+    lines.append(f"  Result: {r['outcome']}")
     return lines

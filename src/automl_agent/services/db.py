@@ -1,9 +1,15 @@
-"""SQLite tracing (section 6.6). Phase 6 adds the llm_calls table, Phase 7 rounds.
+"""SQLite tables (section 6.6): llm_calls (Phase 6), rounds (Phase 7), runs and events
+(Phase 9).
 
 llm_calls: one row per LLM call: who, which model, how many tokens, how long and how
 it ended. Never an API key, and never the prompt (it contains masked data samples).
 rounds: one row per plan the agent trained: the plan, its fold scores, and whether it
-became the best plan. The file is created on the first row.
+became the best plan.
+runs: one row per run started through the API or the worker (services/runs.py).
+events: the decision log that the user sees, written while the run works.
+
+Every connection uses WAL mode and a busy timeout: the API, the worker and the run's
+child process write to the same file at the same time. The file is created on first use.
 """
 
 import json
@@ -14,6 +20,27 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 MAX_ERROR_LENGTH = 300
+BUSY_TIMEOUT_SECONDS = 10  # wait this long for another writer instead of failing at once
+
+
+def connect(path: str | Path) -> sqlite3.Connection:
+    """A connection with WAL mode, a busy timeout and rows as dictionaries.
+
+    Use it as: with closing(connect(path)) as connection, connection: ...
+    The second `connection` commits at the end of the block (or rolls back on an error).
+    """
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    connection = sqlite3.connect(path, timeout=BUSY_TIMEOUT_SECONDS)
+    connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA journal_mode=WAL")  # readers never block the writer
+    connection.execute(f"PRAGMA busy_timeout={BUSY_TIMEOUT_SECONDS * 1000}")
+    return connection
+
+
+def now_text() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
 
 LLM_CALLS_TABLE = """
 CREATE TABLE IF NOT EXISTS llm_calls (
@@ -54,16 +81,10 @@ class CallLog:
         self.path = Path(path)
 
     def add(self, call: LLMCall) -> None:
-        row = asdict(call) | {
-            "time": datetime.now(UTC).isoformat(timespec="seconds"),
-            "error": call.error[:MAX_ERROR_LENGTH],
-        }
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        with closing(sqlite3.connect(self.path)) as connection, connection:
+        row = asdict(call) | {"time": now_text(), "error": call.error[:MAX_ERROR_LENGTH]}
+        with closing(connect(self.path)) as connection, connection:
             connection.execute(LLM_CALLS_TABLE)
-            names = ", ".join(row)
-            marks = ", ".join(f":{name}" for name in row)
-            connection.execute(f"INSERT INTO llm_calls ({names}) VALUES ({marks})", row)
+            _insert(connection, "llm_calls", row)
 
 
 def read_calls(path: str | Path, run_id: str | None = None, last: int | None = None) -> list[dict]:
@@ -80,11 +101,17 @@ def read_calls(path: str | Path, run_id: str | None = None, last: int | None = N
     if last is not None:
         query += " LIMIT ?"
         values.append(last)
-    with closing(sqlite3.connect(path)) as connection:
-        connection.row_factory = sqlite3.Row
+    with closing(connect(path)) as connection:
         connection.execute(LLM_CALLS_TABLE)
         rows = [dict(row) for row in connection.execute(query, values)]
     return rows[::-1]
+
+
+def _insert(connection: sqlite3.Connection, table: str, row: dict) -> int:
+    names = ", ".join(row)
+    marks = ", ".join(f":{name}" for name in row)
+    cursor = connection.execute(f"INSERT INTO {table} ({names}) VALUES ({marks})", row)
+    return cursor.lastrowid
 
 
 # ---------- rounds of the agent loop (Phase 7) ----------
@@ -117,21 +144,154 @@ def add_round(
         "fold_scores_json": json.dumps(fold_scores),
         "accepted": int(accepted),
     }
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with closing(sqlite3.connect(path)) as connection, connection:
+    with closing(connect(path)) as connection, connection:
         connection.execute(ROUNDS_TABLE)
-        names = ", ".join(row)
-        marks = ", ".join(f":{name}" for name in row)
-        connection.execute(f"INSERT INTO rounds ({names}) VALUES ({marks})", row)
+        _insert(connection, "rounds", row)
 
 
 def read_rounds(path: str | Path, run_id: str) -> list[dict]:
     path = Path(path)
     if not path.is_file():
         return []
-    with closing(sqlite3.connect(path)) as connection:
-        connection.row_factory = sqlite3.Row
+    with closing(connect(path)) as connection:
         connection.execute(ROUNDS_TABLE)
         query = "SELECT * FROM rounds WHERE run_id = ? ORDER BY id"
         return [dict(row) for row in connection.execute(query, [run_id])]
+
+
+# ---------- runs and events (Phase 9) ----------
+
+RUNS_TABLE = """
+CREATE TABLE IF NOT EXISTS runs (
+    id TEXT PRIMARY KEY,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    status TEXT NOT NULL,
+    next_stage TEXT,
+    query TEXT NOT NULL,
+    file_name TEXT NOT NULL,
+    upload_path TEXT,
+    run_dir TEXT,
+    seed INTEGER NOT NULL,
+    auto_confirm INTEGER NOT NULL DEFAULT 0,
+    time_limit_seconds REAL NOT NULL,
+    worked_seconds REAL NOT NULL DEFAULT 0,
+    task_json TEXT,
+    question_json TEXT,
+    answer_json TEXT,
+    state_json TEXT NOT NULL DEFAULT '{}',
+    best_model TEXT,
+    metric TEXT,
+    cv_score REAL,
+    test_score REAL,
+    error TEXT,
+    cancel_requested INTEGER NOT NULL DEFAULT 0,
+    worker_id TEXT,
+    heartbeat_at TEXT
+)
+"""
+
+EVENTS_TABLE = """
+CREATE TABLE IF NOT EXISTS events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id TEXT NOT NULL,
+    time TEXT NOT NULL,
+    stage TEXT NOT NULL,
+    message TEXT NOT NULL,
+    details_json TEXT
+)
+"""
+
+
+def run_tables(connection: sqlite3.Connection) -> sqlite3.Connection:
+    connection.execute(RUNS_TABLE)
+    connection.execute(EVENTS_TABLE)
+    return connection
+
+
+def open_runs(path: str | Path) -> sqlite3.Connection:
+    """connect() with the runs and events tables ready."""
+    return run_tables(connect(path))
+
+
+def insert_run(path: str | Path, row: dict) -> None:
+    with closing(open_runs(path)) as connection, connection:
+        _insert(connection, "runs", row | {"created_at": now_text(), "updated_at": now_text()})
+
+
+def read_run(path: str | Path, run_id: str) -> dict | None:
+    with closing(open_runs(path)) as connection:
+        row = connection.execute("SELECT * FROM runs WHERE id = ?", [run_id]).fetchone()
+    return dict(row) if row else None
+
+
+def update_run(
+    path: str | Path, run_id: str, changes: dict, only_if: tuple[str, ...] | None = None
+) -> bool:
+    """Change columns of one run. only_if: change it only while its status is one of
+    these (so a run that has just ended is never moved back). True if it was changed."""
+    values = changes | {"updated_at": now_text(), "id": run_id}
+    sets = ", ".join(f"{name} = :{name}" for name in values if name != "id")
+    query = f"UPDATE runs SET {sets} WHERE id = :id"
+    if only_if is not None:
+        marks = ", ".join(f":status_{i}" for i in range(len(only_if)))
+        query += f" AND status IN ({marks})"
+        values |= {f"status_{i}": status for i, status in enumerate(only_if)}
+    with closing(open_runs(path)) as connection, connection:
+        return connection.execute(query, values).rowcount == 1
+
+
+def add_event(
+    path: str | Path, run_id: str, stage: str, message: str, details: dict | None = None
+) -> None:
+    row = {
+        "run_id": run_id,
+        "time": now_text(),
+        "stage": stage,
+        "message": message,
+        "details_json": json.dumps(details, default=str) if details is not None else None,
+    }
+    with closing(open_runs(path)) as connection, connection:
+        _insert(connection, "events", row)
+
+
+def read_events(path: str | Path, run_id: str, after: int = 0) -> list[dict]:
+    """The events of one run, oldest first. after: only events with a larger id."""
+    query = "SELECT * FROM events WHERE run_id = ? AND id > ? ORDER BY id"
+    with closing(open_runs(path)) as connection:
+        rows = [dict(row) for row in connection.execute(query, [run_id, after])]
+    for row in rows:
+        details = row.pop("details_json")
+        row["details"] = json.loads(details) if details else None
+    return rows
+
+
+def claim_run(path: str | Path, worker_id: str) -> dict | None:
+    """Take the oldest queued run, in ONE transaction, so two workers never take the same
+    run. BEGIN IMMEDIATE takes the write lock before reading: a second worker waits here
+    and then sees that the run is no longer queued."""
+    with closing(open_runs(path)) as connection:
+        connection.isolation_level = None  # we write BEGIN and COMMIT ourselves
+        connection.execute("BEGIN IMMEDIATE")
+        try:
+            row = connection.execute(
+                "SELECT * FROM runs WHERE status = 'queued' ORDER BY created_at, id LIMIT 1"
+            ).fetchone()
+            if row is not None:
+                connection.execute(
+                    "UPDATE runs SET status = ?, worker_id = ?, heartbeat_at = ?, "
+                    "cancel_requested = 0, updated_at = ? WHERE id = ?",
+                    [row["next_stage"], worker_id, now_text(), now_text(), row["id"]],
+                )
+            connection.execute("COMMIT")
+        except BaseException:
+            connection.execute("ROLLBACK")
+            raise
+    return None if row is None else dict(row) | {"status": row["next_stage"]}
+
+
+def runs_in(path: str | Path, statuses: tuple[str, ...]) -> list[dict]:
+    marks = ", ".join("?" for _ in statuses)
+    with closing(open_runs(path)) as connection:
+        query = f"SELECT * FROM runs WHERE status IN ({marks}) ORDER BY created_at"
+        return [dict(row) for row in connection.execute(query, list(statuses))]

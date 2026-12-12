@@ -56,8 +56,10 @@ class Settings(BaseSettings):
     # Saved answers, for development only. Never used by the benchmark or check-llm.
     llm_cache: bool = False
     llm_cache_dir: Path = Path("artifacts/llm_cache")
-    # SQLite file with the llm_calls table
+    # SQLite file with the llm_calls, rounds, runs and events tables
     database_path: Path = Path("artifacts/automl.db")
+    # Phase 9: the API and the worker keep run folders and uploads here
+    artifacts_dir: Path = Path("artifacts")
 
     # Phase 7: LLM review rounds after the default plan (round 0). 0 = default plan only.
     agent_max_llm_rounds: int = Field(default=3, ge=0, le=3)

@@ -9,13 +9,12 @@ from typing import Annotated
 
 import pandas as pd
 import typer
-from pydantic import ValidationError
 from rich.console import Console
 from rich.table import Table
 from rich.text import Text
 
 from automl_agent import __version__
-from automl_agent.agent.default_plan import task_for_column
+from automl_agent.agent.default_plan import did_you_mean, task_for_column, with_user_choices
 from automl_agent.agent.loop import AGENT_LOG_FILE, Agent, log_lines
 from automl_agent.agent.planner import Decision, Planner, PlanningError
 from automl_agent.agent.providers import check_models, make_client, setup_problems
@@ -499,12 +498,6 @@ def _confirmed_task(console, planner, profile, data, flags, yes, command_for) ->
     raise typer.Exit(code=0)
 
 
-def did_you_mean(task: TaskSpec) -> str:
-    """For example "Did you mean MonthlyCharges or TotalCharges?"."""
-    names = [task.target, *task.alternatives]
-    return f"Did you mean {', '.join(names[:-1])} or {names[-1]}?"
-
-
 def _choose_target(console, planner, task, profile, data, flags, yes) -> TaskSpec:
     """The LLM saw more than one possible target: the user chooses (or --yes keeps it)."""
     question = did_you_mean(task)
@@ -532,16 +525,10 @@ def _choose_target(console, planner, task, profile, data, flags, yes) -> TaskSpe
 
 def _with_flags(task: TaskSpec, flags: dict) -> TaskSpec:
     """Options the user typed win over the understood task."""
-    given = {name: value for name, value in flags.items() if value is not None}
-    if not given or not task.supported:
-        return task
-    if "metric" in given:  # your metric: no quote from the goal is needed
-        given["metric_quote"] = None
     try:
-        return TaskSpec.model_validate(task.model_dump() | given)
-    except ValidationError as error:
-        message = error.errors()[0]["msg"].removeprefix("Value error, ")
-        raise TrainError(f"The understood task and your options do not fit: {message}") from None
+        return with_user_choices(task, flags)
+    except ValueError as error:
+        raise TrainError(f"The understood task and your options do not fit: {error}") from None
 
 
 @app.command()
@@ -591,6 +578,35 @@ def report(
         raise typer.Exit(code=1)
     console.print(Text(f"Report: {path}", style="bold"))
     console.print("Built from saved files. The test set was not opened again.")
+
+
+API_HOST = "127.0.0.1"  # never 0.0.0.0: the API has no login (Phase 9)
+
+
+@app.command()
+def api(port: Annotated[int, typer.Option(min=1, max=65535, help="The port")] = 8000) -> None:
+    """Start the API on this computer only (127.0.0.1). Open /docs in a browser."""
+    import uvicorn
+
+    typer.echo(f"API on http://{API_HOST}:{port}/docs (this computer only). Ctrl+C stops it.")
+    typer.echo("Start the worker too, in another terminal: uv run automl worker")
+    uvicorn.run("automl_agent.api.main:app", host=API_HOST, port=port)
+
+
+@app.command()
+def worker() -> None:
+    """Work on queued runs in the background, one at a time. Ctrl+C stops it."""
+    from automl_agent.services.worker import Worker
+
+    settings = get_settings()
+    found = Worker(settings)
+    typer.echo(f"Worker {found.worker_id} is waiting for runs. Ctrl+C stops it.")
+    for problem in setup_problems(settings):
+        typer.echo(f"Warning: {problem}")
+    try:
+        found.run_forever()
+    except KeyboardInterrupt:
+        typer.echo("Worker stopped.")
 
 
 @app.command("check-llm")

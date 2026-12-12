@@ -58,12 +58,14 @@ def explore_file(
     after_split: Callable[[], None] | None = None,
     cleaning_plan: CleaningPlan | None = None,
     run_id: str | None = None,
+    on_stage: Callable[[str], None] | None = None,
 ) -> ExploreResult:
     """Run Phase 2 on one CSV file and save everything in a new run folder.
 
     after_split is called right after the split is saved (a run's clock starts there).
     cleaning_plan: the plan to apply (Phase 6: from the LLM). Default: the rule-based plan.
     run_id: the run folder name, when it was chosen earlier (Phase 6 logs LLM calls with it).
+    on_stage(name) (Phase 9): called when the splitting and exploring stages start.
     """
     loaded, profile, cleaned = load_and_clean(
         path, target, max_mb=max_mb, max_rows=max_rows, cleaning_plan=cleaning_plan
@@ -76,6 +78,8 @@ def explore_file(
     config = _split_config(target, problem_type, split, split_column, seed)
 
     run_dir = Path(artifacts_dir) / "runs" / (run_id or new_run_id())
+    if on_stage is not None:
+        on_stage("splitting")
     result = save_split(run_dir, data, config)
     (run_dir / "cleaning_plan.json").write_text(
         cleaned.plan.model_dump_json(indent=2), encoding="utf-8"
@@ -83,6 +87,8 @@ def explore_file(
     (run_dir / "profile.json").write_text(profile.model_dump_json(indent=2), encoding="utf-8")
     if after_split is not None:
         after_split()
+    if on_stage is not None:
+        on_stage("exploring")
 
     predict_columns = None
     if predict_file is not None:

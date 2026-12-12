@@ -36,7 +36,7 @@ DEFAULT_PLAN = PipelinePlan(
 )
 
 
-BENCHMARK_DECISION = "benchmark: ask columns dropped automatically"
+Progress = Callable[[str], None]  # gets the name of the stage that starts (section 5)
 
 
 class TrainError(ValueError):
@@ -148,6 +148,7 @@ def train_file(
     keep: list[str] | tuple[str, ...] = (),
     drop: list[str] | tuple[str, ...] = (),
     auto_drop_asked: bool = False,
+    auto_drop_by: str = "benchmark",
     artifacts_dir: str | Path = "artifacts",
     budget: TimeBudget | None = None,
     cleaning_plan: CleaningPlan | None = None,
@@ -155,15 +156,18 @@ def train_file(
     run_id: str | None = None,
     task_reason: str = "Set by the user on the command line.",
     task_confidence: float = 1.0,
+    on_stage: Progress | None = None,
 ) -> TrainResult:
     """Run Phase 2 and Phase 3 on one CSV file. Saves everything in a new run folder.
 
     auto_drop_asked: for automatic benchmarks only. Every column the leakage checks
     marked "ask" is dropped without asking, and this is logged in leak_decisions.json.
+    auto_drop_by: who asked for that ("benchmark", or "auto_confirm" for an API run).
     budget: the time of a whole run (ml/run.py). Its clock starts after loading,
     cleaning and the split, like AutoGluon's limit.
     improve (Phase 7): the agent loop. It gets the first plan's results (round 0) and
     may train other plans on the same folds. It returns the best one, which is saved.
+    on_stage(name) (Phase 9): called when a stage of section 5 starts, for the live log.
     """
     budget = budget or TimeBudget(time_limit_seconds)
     both = sorted(set(keep) & set(drop))
@@ -183,6 +187,7 @@ def train_file(
         after_split=budget.restart,
         cleaning_plan=cleaning_plan,
         run_id=run_id,
+        on_stage=on_stage,
     )
     run_dir, config = explored.run_dir, explored.config
     # Read back exactly what Phase 2 saved: the training rows and the folds.
@@ -197,7 +202,7 @@ def train_file(
     undecided = {c: why for c, why in asked.items() if c not in keep and c not in drop}
     if undecided or positive_classes:
         raise DecisionsNeeded(run_dir, positive_classes, undecided)
-    who = "dropped automatically (benchmark)" if auto_drop_asked else "you chose to drop it"
+    who = f"dropped automatically ({auto_drop_by})" if auto_drop_asked else "you chose to drop it"
     for column in drop:
         forbidden[column] = f"{who} ({'; '.join(asked[column])})"
 
@@ -243,6 +248,8 @@ def train_file(
         )
         return PlanResult(plan, recipe, results, budget.now() - started)
 
+    if on_stage is not None:
+        on_stage("training")
     chosen = train_plan(plan or DEFAULT_PLAN)
     if improve is not None:
         context = PlanContext(
@@ -275,7 +282,9 @@ def train_file(
         kept=sorted(keep),
         dropped=sorted(drop),
     )
-    decided_by = BENCHMARK_DECISION if auto_drop_asked else "user"
+    decided_by = "user"
+    if auto_drop_asked:
+        decided_by = f"{auto_drop_by}: ask columns dropped automatically"
     _save(result, asked, seed, time_limit_seconds, decided_by)
     return result
 

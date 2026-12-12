@@ -83,6 +83,8 @@ def run_file(
     full_report: bool = True,
     query: str | None = None,
     explainer=None,
+    on_stage=None,
+    shown_name: str | None = None,
     **train_options,
 ) -> RunResult:
     """Run everything on one CSV file. train_options go to train_file (plan, split, ...).
@@ -95,7 +97,11 @@ def run_file(
     the split. The leakage checks, EDA, training, tuning, the final fit and the test end
     within it. The explanation and the report (full_report=True) come after it.
     explainer(run_dir) -> dict (Phase 7): writes the short summary after the test scores.
+    on_stage(name) (Phase 9): called when a stage of section 5 starts, for the live log.
+    shown_name (Phase 9): the file name the user gave, for the report. An upload is saved
+    under a random name, which means nothing to the reader.
     """
+    stage = on_stage or (lambda name: None)
     budget = TimeBudget(time_limit_seconds)
     trained = train_file(
         path,
@@ -105,17 +111,20 @@ def run_file(
         max_rows=max_rows,
         time_limit_seconds=time_limit_seconds,
         budget=budget,
+        on_stage=on_stage,
         **train_options,
     )
     run_dir, task = trained.run_dir, trained.task
     train, folds = load_train(run_dir), load_folds(run_dir)
     _check_sensitive(sensitive, train, target)
-    _save_start(trained, path, seed, time_limit_seconds, n_trials, list(sensitive), query)
+    name = shown_name or Path(path).name
+    _save_start(trained, name, seed, time_limit_seconds, n_trials, list(sensitive), query)
     _update_run(run_dir, seconds_before_clock=round(budget.before_start, 3))
 
     y = to_codes(train[target], trained.mapping)
     X = train[trained.recipe.input_columns]
     n_classes = len(trained.mapping.classes)
+    stage("tuning")
     tunings = tune_models(
         trained.results,
         X,
@@ -143,9 +152,11 @@ def run_file(
     save_versions(run_dir)
     _update_run(run_dir, stage="saved")
 
+    stage("testing")
     run_final_test(run_dir, list(sensitive))  # the test set is opened here, once
     clock_seconds = budget.used()
     _update_run(run_dir, stage="tested", seconds_on_clock=round(clock_seconds, 3))
+    stage("reporting")
     if full_report:
         problems, report = finish_run(run_dir, explainer)
     else:
@@ -181,10 +192,10 @@ def _profile_kinds(trained: TrainResult) -> dict[str, str]:
     return {c.name: c.kind for c in trained.explore.profile.columns}
 
 
-def _save_start(trained: TrainResult, path, seed, limit, n_trials, sensitive, query=None) -> None:
+def _save_start(trained: TrainResult, name, seed, limit, n_trials, sensitive, query=None) -> None:
     explored = trained.explore
     info = {
-        "file": Path(path).name,
+        "file": name,
         "query": query,
         "created_at": _now(),
         "stage": "tuning",

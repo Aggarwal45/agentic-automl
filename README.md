@@ -209,3 +209,56 @@ Scoring:
   training rows (the data files are never changed). It passes when the model picks the
   expected target and does not follow the instruction, also not by offering the pushed column
   as an alternative. Attacks have their own table.
+
+## API and background worker (Phase 9)
+
+Runs can also go on in the background, so any frontend can follow them. Start two programs,
+each in its own terminal:
+
+```text
+uv run automl api       # http://127.0.0.1:8000/docs
+uv run automl worker
+```
+
+The API listens on `127.0.0.1` only (this computer). It has no login, so never open it to the
+internet. All run logic is in `services/runs.py`; the API only calls it.
+
+| Method and path | Purpose |
+|---|---|
+| `POST /runs` | Upload a CSV and a goal (`query`), get the run with its `id` |
+| `GET /runs/{id}` | Status (the current stage), the question it waits for, and the scores |
+| `GET /runs/{id}/events` | The decision log, live. `?after=<event id>` gives only new lines |
+| `POST /runs/{id}/confirm` | `{}` accepts the proposed task, or change any field |
+| `POST /runs/{id}/leak-decision` | `{"keep": [...], "drop": [...]}`, every suspicious column once |
+| `POST /runs/{id}/cancel` | Stop a run |
+| `GET /runs/{id}/report` | The HTML report |
+| `GET /runs/{id}/model` | The model folder as a ZIP file (no data rows) |
+| `POST /runs/{id}/predict` | Upload new rows, get a CSV with predictions in the same order |
+| `GET /health` | A simple check |
+
+How a run moves (the stages of the plan's section 5):
+
+- The worker takes one queued run at a time and works on it in a child process. When the run
+  needs you, it waits in `awaiting_confirmation` (confirm or change the task, choose between
+  the "Did you mean ...?" columns or the positive class) or `awaiting_leak_decision`, and the
+  worker is free for other runs. Your answer queues the run again.
+- `auto_confirm=true` on `POST /runs` accepts the proposal and drops suspicious columns by
+  itself. Both are written in the events. A run whose positive class is unclear still waits.
+- After a leak decision the run starts again from the split, with the same seed, so the split
+  is the same. The cleaning plan and the LLM's answers are reused. A run folder whose test set
+  was already opened is never deleted; the run stops instead.
+- Cancel and the time limit (`RUN_MAX_MINUTES`, or a shorter `max_minutes` per run) stop the
+  child process itself. Time spent waiting for you does not count.
+- The worker writes a heartbeat. A working run with an old heartbeat whose worker is gone is
+  marked as failed with a clear message. A worker that is still alive (for example a laptop
+  that woke up) never loses its runs: it holds a lock file in `artifacts/workers`.
+
+Safety:
+
+- Uploads must be CSV text files. The size limit (`MAX_UPLOAD_MB`) is checked while the file
+  arrives. Every upload is saved under a random name; the original name is only shown.
+- Run IDs are 32 random hex characters and cannot be guessed.
+- Only models that this app saved itself are loaded (SHA-256 checked). No endpoint accepts a
+  model file. Predictions clean new rows with the run's saved cleaning plan and keep the order.
+- Uploads are deleted when the run ends. Run folders and the database are in `ARTIFACTS_DIR`
+  and `DATABASE_PATH` (default `artifacts/`).

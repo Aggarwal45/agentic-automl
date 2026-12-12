@@ -6,6 +6,8 @@ readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "catboost",
+    "fastapi>=0.168.0",
+    "httpx>=0.29.0",
     "imbalanced-learn",
     "jinja2",
     "joblib",
@@ -17,11 +19,13 @@ dependencies = [
     "pyarrow",
     "pydantic",
     "pydantic-settings",
+    "python-multipart>=0.0.34",
     "pyyaml>=6.0.4",
     "rich>=15.0.0",
     "scikit-learn>=1.9",
     "shap",
     "typer",
+    "uvicorn>=0.56.0",
     "xgboost",
 ]
 

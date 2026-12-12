@@ -11,6 +11,7 @@
 import re
 
 import pandas as pd
+from pydantic import ValidationError
 
 from automl_agent.data.cleaner import clean, default_cleaning_plan
 from automl_agent.data.explore import guess_problem_type
@@ -59,6 +60,28 @@ def task_for_column(
         confidence=confidence,
         reason=reason[:500],
     )
+
+
+def did_you_mean(task: TaskSpec) -> str:
+    """For example "Did you mean MonthlyCharges or TotalCharges?"."""
+    names = [task.target, *task.alternatives]
+    return f"Did you mean {', '.join(names[:-1])} or {names[-1]}?"
+
+
+def with_user_choices(task: TaskSpec, choices: dict) -> TaskSpec:
+    """The user's choices (problem_type, split, metric, ...) win over the understood task.
+
+    Choices that are None are not given. Raises ValueError with one plain sentence if
+    the result is not a valid task."""
+    given = {name: value for name, value in choices.items() if value is not None}
+    if not given or not task.supported:
+        return task
+    if "metric" in given:  # the user's metric: no quote from the goal is needed
+        given["metric_quote"] = None
+    try:
+        return TaskSpec.model_validate(task.model_dump() | given)
+    except ValidationError as error:
+        raise ValueError(error.errors()[0]["msg"].removeprefix("Value error, ")) from None
 
 
 def cleaned_target(target: str, profile: DatasetProfile, data: pd.DataFrame) -> pd.Series:
