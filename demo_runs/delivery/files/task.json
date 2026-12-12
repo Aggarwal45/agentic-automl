@@ -1,0 +1,13 @@
+{
+  "supported": true,
+  "problem_type": "regression",
+  "target": "delivery_minutes",
+  "positive_label": null,
+  "metric": "rmse",
+  "metric_quote": null,
+  "split": "random",
+  "split_column": null,
+  "confidence": 1.0,
+  "reason": "The goal is to predict the numeric column delivery_minutes for each order, which is a regression task.",
+  "alternatives": []
+}

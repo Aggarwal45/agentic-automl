@@ -1,0 +1,15 @@
+{
+  "metric": "ROC AUC",
+  "findings": [],
+  "single_column_scores": {
+    "customer_id": 0.5,
+    "gender": 0.4759,
+    "age": 0.5077,
+    "city": 0.5451,
+    "plan": 0.4827,
+    "months_as_customer": 0.6178,
+    "monthly_fee": 0.4954,
+    "support_calls_last_3_months": 0.5922,
+    "late_payments": 0.5511
+  }
+}

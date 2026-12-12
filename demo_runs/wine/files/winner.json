@@ -1,0 +1,55 @@
+{
+  "model": "lightgbm",
+  "params": {
+    "n_estimators": 200,
+    "learning_rate": 0.03357038121457546,
+    "num_leaves": 51,
+    "min_child_samples": 38,
+    "subsample": 0.7051529398378429,
+    "colsample_bytree": 0.9726298487108103
+  },
+  "trial": 14,
+  "fold_scores": [
+    1.0,
+    0.9645191409897292,
+    1.0,
+    1.0,
+    0.9665831244778613
+  ],
+  "mean": 0.986220453093518,
+  "std": 0.016889045923492246,
+  "seconds": 0.43,
+  "runner_up": "random_forest",
+  "practically_equal": false,
+  "reason": "LightGBM had the best CV macro F1 (0.9862, against 0.9791 for Random forest). The difference is larger than the normal ups and downs between folds, so LightGBM is really better.",
+  "metric": "f1_macro",
+  "seed": 42,
+  "threshold": 0.5,
+  "threshold_details": {
+    "value": 0.5,
+    "searched": false,
+    "rows": 142,
+    "score_at_default": null,
+    "score_at_value": null,
+    "note": "Not needed: the most likely class is predicted."
+  },
+  "model_sha256": "1595f3b43160fb1a88b5934032ea353d0cf152663cdd84e53e9cda38b57bc6d5",
+  "train_score": 1.0,
+  "cv_scores_final": [
+    1.0,
+    0.9645191409897292,
+    1.0,
+    1.0,
+    0.9665831244778613
+  ],
+  "cv_mean_final": 0.986220453093518,
+  "cv_std_final": 0.016889045923492246,
+  "dummy": {
+    "class_shares": [
+      0.33098591549295775,
+      0.4014084507042254,
+      0.2676056338028169
+    ]
+  },
+  "saved_at": "2026-12-12T14:17:14+00:00"
+}

@@ -1,0 +1,66 @@
+{
+  "metric": "f1_macro",
+  "metric_name": "macro F1",
+  "rows": 36,
+  "score": 0.974320987654321,
+  "shown": 0.974320987654321,
+  "interval": [
+    0.9076842105263158,
+    1.0
+  ],
+  "bootstrap_samples": 1000,
+  "bootstrap_skipped": 0,
+  "extra": {
+    "accuracy": 0.9722222222222222,
+    "log_loss": 0.05247955090587095
+  },
+  "dummy_shown": 0.18666666666666668,
+  "confusion": [
+    [
+      12,
+      0,
+      0
+    ],
+    [
+      1,
+      13,
+      0
+    ],
+    [
+      0,
+      0,
+      10
+    ]
+  ],
+  "classes": [
+    "cultivar 1",
+    "cultivar 2",
+    "cultivar 3"
+  ],
+  "per_class": [
+    {
+      "class": "cultivar 1",
+      "rows": 12,
+      "predicted": 13,
+      "precision": 0.9230769230769231,
+      "recall": 1.0,
+      "f1": 0.96
+    },
+    {
+      "class": "cultivar 2",
+      "rows": 14,
+      "predicted": 13,
+      "precision": 1.0,
+      "recall": 0.9285714285714286,
+      "f1": 0.9629629629629629
+    },
+    {
+      "class": "cultivar 3",
+      "rows": 10,
+      "predicted": 10,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+[
+  {
+    "action": "parse_number",
+    "column": "distance_km",
+    "cells_changed": 0,
+    "cells_converted": 800,
+    "became_missing": 0,
+    "rows_removed": 0,
+    "note": "",
+    "warning": ""
+  },
+  {
+    "action": "parse_number",
+    "column": "items",
+    "cells_changed": 0,
+    "cells_converted": 800,
+    "became_missing": 0,
+    "rows_removed": 0,
+    "note": "",
+    "warning": ""
+  },
+  {
+    "action": "parse_number",
+    "column": "hour_of_day",
+    "cells_changed": 0,
+    "cells_converted": 800,
+    "became_missing": 0,
+    "rows_removed": 0,
+    "note": "",
+    "warning": ""
+  },
+  {
+    "action": "parse_number",
+    "column": "courier_experience_years",
+    "cells_changed": 0,
+    "cells_converted": 800,
+    "became_missing": 0,
+    "rows_removed": 0,
+    "note": "",
+    "warning": ""
+  },
+  {
+    "action": "parse_number",
+    "column": "delivery_minutes",
+    "cells_changed": 0,
+    "cells_converted": 800,
+    "became_missing": 0,
+    "rows_removed": 0,
+    "note": "",
+    "warning": ""
+  }
+]

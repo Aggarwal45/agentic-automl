@@ -45,7 +45,7 @@ def live(client, run_id: str, screen: str, screen_for) -> None:
         return
     if screen_for(run["status"]) != screen:
         st.rerun(scope="app")  # a new screen: confirm, leak decision, results or the end
-    _stage(run)
+    _stage(run, client.info()["mode"] == "demo")
     _rounds(rounds)
     st.subheader("What happened so far")
     table = pd.DataFrame(
@@ -61,7 +61,7 @@ def live(client, run_id: str, screen: str, screen_for) -> None:
     st.dataframe(table, hide_index=True, width="stretch")
 
 
-def _stage(run: dict) -> None:
+def _stage(run: dict, demo: bool = False) -> None:
     status = run["status"]
     names = [name for name, _ in texts.STEPS]
     number = names.index(status) + 1 if status in names else 1
@@ -75,7 +75,7 @@ def _stage(run: dict) -> None:
     if run["cancel_requested"]:
         st.warning("Cancelling: the run's process is being stopped.")
     if status == "queued" and _age_seconds(run["updated_at"]) > WORKER_WAIT_SECONDS:
-        st.warning(texts.WORKER_HINT)
+        st.warning(texts.DEMO_WORKER_HINT if demo else texts.WORKER_HINT)
 
 
 def _rounds(rounds: list[dict]) -> None:

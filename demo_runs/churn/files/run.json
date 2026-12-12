@@ -1,0 +1,18 @@
+{
+  "file": "made_up_customer_churn.csv",
+  "query": "Predict left_company for each customer, to find who will leave.",
+  "created_at": "2026-12-12T14:14:13+00:00",
+  "stage": "done",
+  "seed": 42,
+  "time_limit_seconds": 158.63849999999948,
+  "n_trials": 30,
+  "sensitive": [],
+  "rows_loaded": 1000,
+  "rows_cleaned": 1000,
+  "problem_type_guessed": false,
+  "warnings": [],
+  "seconds_before_clock": 0.422,
+  "seconds_on_clock": 104.25,
+  "finished_at": "2026-12-12T14:15:05+00:00",
+  "full_report": true
+}

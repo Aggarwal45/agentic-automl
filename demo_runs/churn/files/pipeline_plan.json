@@ -1,0 +1,17 @@
+{
+  "drop": [],
+  "impute": [],
+  "encode": [],
+  "new_features": [],
+  "selection": "none",
+  "imbalance": "none",
+  "target_transform": "none",
+  "models": [
+    "linear",
+    "random_forest",
+    "xgboost",
+    "lightgbm",
+    "catboost"
+  ],
+  "rationale": "Default plan: automatic settings for every column, all models."
+}

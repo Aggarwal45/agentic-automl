@@ -1,0 +1,221 @@
+{
+  "metric": "rmse",
+  "metric_name": "RMSE",
+  "note": "Scores are higher-is-better: error metrics are stored as negative numbers.",
+  "seed": 42,
+  "n_folds": 5,
+  "fold_kind": "KFold",
+  "time_limit_seconds": 159.8345999999976,
+  "recipe": {
+    "input_columns": [
+      "distance_km",
+      "items",
+      "kitchen",
+      "weather",
+      "hour_of_day",
+      "weekend",
+      "courier_experience_years"
+    ],
+    "features": [],
+    "rules": {
+      "distance_km": {
+        "kind": "number",
+        "impute": "median",
+        "flag": true,
+        "encode": null,
+        "note": "number: median + missing flag (if any are missing)"
+      },
+      "items": {
+        "kind": "number",
+        "impute": "median",
+        "flag": true,
+        "encode": null,
+        "note": "number: median + missing flag (if any are missing)"
+      },
+      "kitchen": {
+        "kind": "category",
+        "impute": "missing_label",
+        "flag": false,
+        "encode": "onehot",
+        "note": "category (5 values): onehot, missing as missing_label"
+      },
+      "weather": {
+        "kind": "category",
+        "impute": "missing_label",
+        "flag": false,
+        "encode": "onehot",
+        "note": "category (4 values): onehot, missing as missing_label"
+      },
+      "hour_of_day": {
+        "kind": "number",
+        "impute": "median",
+        "flag": true,
+        "encode": null,
+        "note": "number: median + missing flag (if any are missing)"
+      },
+      "weekend": {
+        "kind": "category",
+        "impute": "missing_label",
+        "flag": false,
+        "encode": "onehot",
+        "note": "category (2 values): onehot, missing as missing_label"
+      },
+      "courier_experience_years": {
+        "kind": "number",
+        "impute": "median",
+        "flag": true,
+        "encode": null,
+        "note": "number: median + missing flag (if any are missing)"
+      }
+    },
+    "excluded": {
+      "order_id": "ID column"
+    }
+  },
+  "models": [
+    {
+      "model": "dummy",
+      "status": "ok",
+      "fold_scores": [
+        -11.561974920773851,
+        -12.72386272871795,
+        -13.57400362352014,
+        -11.501638710361304,
+        -13.501883057553622
+      ],
+      "train_scores": [
+        -12.812533197127344,
+        -12.535237807462945,
+        -12.30932064930523,
+        -12.832859294773062,
+        -12.343861098936344
+      ],
+      "mean": -12.572672608185375,
+      "std": 0.9008415775995656,
+      "train_mean": -12.566762409520985,
+      "seconds": 0.13,
+      "error": "",
+      "warnings": []
+    },
+    {
+      "model": "linear",
+      "status": "ok",
+      "fold_scores": [
+        -4.943523982190601,
+        -5.182235305777691,
+        -4.9554039878475225,
+        -4.863034733475221,
+        -5.436850779830296
+      ],
+      "train_scores": [
+        -4.9700789101564276,
+        -4.913252986331029,
+        -4.974620807843081,
+        -4.9835086002647495,
+        -4.851992599831971
+      ],
+      "mean": -5.076209757824266,
+      "std": 0.20925893227949677,
+      "train_mean": -4.938690780885452,
+      "seconds": 0.12,
+      "error": "",
+      "warnings": []
+    },
+    {
+      "model": "random_forest",
+      "status": "ok",
+      "fold_scores": [
+        -6.052657216049823,
+        -5.97619774576844,
+        -5.887245785087266,
+        -5.305526820566455,
+        -6.361038142473286
+      ],
+      "train_scores": [
+        -2.2525529209007127,
+        -2.1894832329243683,
+        -2.217413486349455,
+        -2.2601971043519264,
+        -2.1563682133457123
+      ],
+      "mean": -5.916533141989055,
+      "std": 0.3446333698385022,
+      "train_mean": -2.215202991574435,
+      "seconds": 2.31,
+      "error": "",
+      "warnings": []
+    },
+    {
+      "model": "xgboost",
+      "status": "ok",
+      "fold_scores": [
+        -5.0219926834106445,
+        -5.061111927032471,
+        -5.395374298095703,
+        -4.962016582489014,
+        -5.735534191131592
+      ],
+      "train_scores": [
+        -0.5501242876052856,
+        -0.5966886281967163,
+        -0.5702919960021973,
+        -0.5935604572296143,
+        -0.5250808596611023
+      ],
+      "mean": -5.235205936431885,
+      "std": 0.29202167899295167,
+      "train_mean": -0.5671492457389832,
+      "seconds": 3.24,
+      "error": "",
+      "warnings": []
+    },
+    {
+      "model": "lightgbm",
+      "status": "ok",
+      "fold_scores": [
+        -5.056207502831518,
+        -4.806750471793415,
+        -4.988202542187239,
+        -4.592875691006695,
+        -5.5411849693288655
+      ],
+      "train_scores": [
+        -2.3993595299465142,
+        -2.4127587579212597,
+        -2.453666922756051,
+        -2.5211886142893163,
+        -2.280422299941144
+      ],
+      "mean": -4.997044235429547,
+      "std": 0.3159846625446394,
+      "train_mean": -2.413479224970857,
+      "seconds": 0.9,
+      "error": "",
+      "warnings": []
+    },
+    {
+      "model": "catboost",
+      "status": "ok",
+      "fold_scores": [
+        -4.698230717251941,
+        -4.565660604524599,
+        -5.1434386982419005,
+        -4.352518354032828,
+        -5.4640980079421775
+      ],
+      "train_scores": [
+        -1.5265049292121189,
+        -1.546848994855982,
+        -1.4810953502620725,
+        -1.4439194188613214,
+        -1.4523609122236607
+      ],
+      "mean": -4.844789276398689,
+      "std": 0.4035982333612449,
+      "train_mean": -1.490145921083031,
+      "seconds": 3.1,
+      "error": "",
+      "warnings": []
+    }
+  ]
+}

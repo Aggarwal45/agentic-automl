@@ -1,0 +1,274 @@
+{
+  "record": {
+    "number": 1,
+    "made_by": "groq (openai/gpt-oss-120b)",
+    "diagnosis": "Catboost is best (CV RMSE 4.8448) but shows a huge train\u2011CV gap (3.3546), indicating over\u2011fitting. The target is moderately skewed (0.68) and errors are larger for high\u2011value rows, suggesting a log\u2011transform could help. One\u2011hot encoding of categorical columns may contribute to the gap; target encoding can reduce dimensionality and noise for rare categories.",
+    "changes": [
+      {
+        "what": "target transform: log1p",
+        "why": "Target skew 0.68 and higher errors on large delivery times; log1p often reduces over\u2011fit and improves RMSE."
+      },
+      {
+        "what": "encode 'kitchen' with target",
+        "why": "One\u2011hot on 5 kitchen categories may cause over\u2011fit; target encoding can capture mean delivery time per kitchen with less variance."
+      },
+      {
+        "what": "encode 'weather' with target",
+        "why": "Similarly, one\u2011hot on 4 weather types inflates features; target encoding should regularize and may close the train\u2011CV gap."
+      }
+    ],
+    "best_model": "catboost",
+    "score": 5.237451124601651,
+    "spread": 0.5038602182801969,
+    "fold_scores": [
+      -4.872922524808643,
+      -4.861790366555827,
+      -5.6602396862949815,
+      -4.7771799191138635,
+      -6.015123126234941
+    ],
+    "gain": -0.3926618482029619,
+    "needed": 0.070122327227688,
+    "kept": false,
+    "outcome": "Round 1: best model catboost, CV RMSE 5.2375 (spread 0.5039), against 4.8448 for round 0. Mean gain over the folds -0.3927; more than 0.0701 was needed: not better.",
+    "seconds": 7.5
+  },
+  "plan": {
+    "drop": [],
+    "impute": [],
+    "encode": [
+      {
+        "column": "kitchen",
+        "method": "target"
+      },
+      {
+        "column": "weather",
+        "method": "target"
+      }
+    ],
+    "new_features": [],
+    "selection": "none",
+    "imbalance": "none",
+    "target_transform": "log1p",
+    "models": [
+      "linear",
+      "random_forest",
+      "xgboost",
+      "lightgbm",
+      "catboost"
+    ],
+    "rationale": "Catboost is best (CV RMSE 4.8448) but shows a huge train\u2011CV gap (3.3546), indicating over\u2011fitting. The target is moderately skewed (0.68) and errors are larger for high\u2011value rows, suggesting a log\u2011transform could help. One\u2011hot encoding of categorical columns may contribute to the gap; target encoding can reduce dimensionality and noise for rare categories."
+  },
+  "models": [
+    {
+      "model": "dummy",
+      "status": "ok",
+      "fold_scores": [
+        -11.765107721226496,
+        -12.764963193666789,
+        -13.679784568400132,
+        -11.351217784114505,
+        -14.021782421573599
+      ],
+      "train_scores": [
+        -12.978996056813687,
+        -12.689961765250862,
+        -12.46084215437045,
+        -12.998590439737084,
+        -12.49621956787018
+      ],
+      "mean": -12.716571137796304,
+      "std": 1.0395355513639128,
+      "train_mean": -12.724921996808451,
+      "seconds": 0.16,
+      "error": "",
+      "warnings": []
+    },
+    {
+      "model": "linear",
+      "status": "ok",
+      "fold_scores": [
+        -5.453137571076987,
+        -5.764481994463526,
+        -7.902926866651658,
+        -5.395483728271458,
+        -6.643612676515139
+      ],
+      "train_scores": [
+        -6.510812654797847,
+        -6.196241129646823,
+        -5.778114317678985,
+        -6.337385455373464,
+        -6.153286784877386
+      ],
+      "mean": -6.231928567395753,
+      "std": 0.9472466210241637,
+      "train_mean": -6.195168068474901,
+      "seconds": 0.16,
+      "error": "",
+      "warnings": []
+    },
+    {
+      "model": "random_forest",
+      "status": "ok",
+      "fold_scores": [
+        -6.284524104796044,
+        -5.910213235081845,
+        -6.090581125466199,
+        -5.387044151548251,
+        -6.905137498110893
+      ],
+      "train_scores": [
+        -3.1779550196123676,
+        -3.078272962778823,
+        -3.1861089497837805,
+        -3.1557604356837596,
+        -3.2818762985740673
+      ],
+      "mean": -6.115500023000646,
+      "std": 0.4950773789473889,
+      "train_mean": -3.1759947332865597,
+      "seconds": 2.46,
+      "error": "",
+      "warnings": []
+    },
+    {
+      "model": "xgboost",
+      "status": "ok",
+      "fold_scores": [
+        -5.2794880867004395,
+        -5.126250267028809,
+        -5.552260398864746,
+        -5.221441745758057,
+        -6.7064032554626465
+      ],
+      "train_scores": [
+        -2.1028552055358887,
+        -1.7978936433792114,
+        -2.3631794452667236,
+        -2.199471950531006,
+        -2.346482038497925
+      ],
+      "mean": -5.577168750762939,
+      "std": 0.5821123519421658,
+      "train_mean": -2.161976456642151,
+      "seconds": 2.37,
+      "error": "",
+      "warnings": []
+    },
+    {
+      "model": "lightgbm",
+      "status": "ok",
+      "fold_scores": [
+        -5.1116304423121575,
+        -4.8603656392977586,
+        -5.469495280739816,
+        -4.634041706366323,
+        -6.470518073854449
+      ],
+      "train_scores": [
+        -2.9808222860793205,
+        -2.7777098320943185,
+        -3.790303025710167,
+        -3.1424623254061688,
+        -3.5440254791522072
+      ],
+      "mean": -5.309210228514101,
+      "std": 0.6435338344018362,
+      "train_mean": -3.2470645896884363,
+      "seconds": 0.57,
+      "error": "",
+      "warnings": []
+    },
+    {
+      "model": "catboost",
+      "status": "ok",
+      "fold_scores": [
+        -4.872922524808643,
+        -4.861790366555827,
+        -5.6602396862949815,
+        -4.7771799191138635,
+        -6.015123126234941
+      ],
+      "train_scores": [
+        -2.40057211145433,
+        -2.2295415250488513,
+        -3.116714211748582,
+        -2.409019973165842,
+        -3.1071921741454784
+      ],
+      "mean": -5.237451124601651,
+      "std": 0.5038602182801969,
+      "train_mean": -2.652607999112617,
+      "seconds": 1.79,
+      "error": "",
+      "warnings": []
+    }
+  ],
+  "recipe": {
+    "input_columns": [
+      "distance_km",
+      "items",
+      "kitchen",
+      "weather",
+      "hour_of_day",
+      "weekend",
+      "courier_experience_years"
+    ],
+    "features": [],
+    "rules": {
+      "distance_km": {
+        "kind": "number",
+        "impute": "median",
+        "flag": true,
+        "encode": null,
+        "note": "number: median + missing flag (if any are missing)"
+      },
+      "items": {
+        "kind": "number",
+        "impute": "median",
+        "flag": true,
+        "encode": null,
+        "note": "number: median + missing flag (if any are missing)"
+      },
+      "kitchen": {
+        "kind": "category",
+        "impute": "missing_label",
+        "flag": false,
+        "encode": "target",
+        "note": "category (5 values): target, missing as missing_label"
+      },
+      "weather": {
+        "kind": "category",
+        "impute": "missing_label",
+        "flag": false,
+        "encode": "target",
+        "note": "category (4 values): target, missing as missing_label"
+      },
+      "hour_of_day": {
+        "kind": "number",
+        "impute": "median",
+        "flag": true,
+        "encode": null,
+        "note": "number: median + missing flag (if any are missing)"
+      },
+      "weekend": {
+        "kind": "category",
+        "impute": "missing_label",
+        "flag": false,
+        "encode": "onehot",
+        "note": "category (2 values): onehot, missing as missing_label"
+      },
+      "courier_experience_years": {
+        "kind": "number",
+        "impute": "median",
+        "flag": true,
+        "encode": null,
+        "note": "number: median + missing flag (if any are missing)"
+      }
+    },
+    "excluded": {
+      "order_id": "ID column"
+    }
+  }
+}

@@ -1,0 +1,37 @@
+# Automatic checks (Phase 11) on every push: lint, tests and building the Docker image.
+# No API keys: tests use a fake LLM. The image is only built, never pushed anywhere.
+name: checks
+
+on: push
+
+permissions:
+  contents: read
+
+env:
+  LLM_PROVIDER: none
+  LLM_FALLBACK: none
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          version: "0.10.11"
+          enable-cache: true
+      - name: Install (exactly as in uv.lock)
+        run: uv sync --locked
+      - name: Lint
+        run: uv run ruff check .
+      - name: Format
+        run: uv run ruff format --check .
+      - name: Tests
+        run: uv run pytest -q
+
+  docker-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the image (not pushed)
+        run: docker build --tag agentic-automl:ci .

@@ -15,7 +15,7 @@ from streamlit.testing.v1 import AppTest
 
 from automl_agent.agent.fake_llm import FakeBackend
 from automl_agent.schemas import PipelinePlan
-from automl_agent.services import db, runs
+from automl_agent.services import db, demo, runs
 from automl_agent.ui import about, common
 from automl_agent.ui.client import DemoClient
 from automl_agent.ui.results import cleaning_rows
@@ -482,3 +482,66 @@ def test_every_sample_finishes_without_an_ai_and_without_a_leak(key, client, set
         what = {row["column"]: row["what was done"] for row in rows}
         assert "m → male" in what["gender"]
         assert "₹" in what["monthly_fee"] and "months_as_customer" not in what
+
+
+# ---------- public demo (Phase 11) ----------
+
+EXAMPLE = {
+    "id": "a" * 32,
+    "title": SAMPLES["churn"].title,
+    "goal": SAMPLES["churn"].goal,
+    "credit": None,
+}
+
+
+def demo_app(settings, examples=()) -> AppTest:
+    common.TEST_CLIENT = DemoClient(demo.demo_settings(settings), list(examples))
+    try:
+        return open_app()
+    finally:
+        common.TEST_CLIENT = None
+
+
+def test_demo_start_shows_the_examples_the_limits_and_the_storage_warning(settings):
+    at = demo_app(settings, [EXAMPLE])
+    assert any(b.label == EXAMPLE["title"] for b in at.button)
+    assert any("Download your report, model and predictions" in w.value for w in at.warning)
+    assert any("10 MB" in c.value and "20,000 rows" in c.value for c in at.caption)
+    assert any("open at once" in m.value for m in at.markdown)
+
+
+def test_local_start_shows_no_examples(client):
+    at = open_app()
+    assert not any("Finished examples" in m.value for m in at.markdown)
+
+
+def test_a_busy_demo_says_why_and_what_to_do(settings, tmp_path):
+    common.TEST_CLIENT = DemoClient(demo.demo_settings(settings))
+    try:
+        data = io.BytesIO(churn_csv(tmp_path / "data").read_bytes())
+        common.TEST_CLIENT.create_run("other.csv", data, "predict y", 1.0)  # another visitor
+        at = open_app()
+        at.radio[0].set_value("A sample dataset").run()
+        button(at, "Start").click().run()
+    finally:
+        common.TEST_CLIENT = None
+    assert "cannot start your run right now" in at.error[0].value
+    assert "one at a time" in texts(at)
+    assert "run" not in at.query_params
+
+
+def test_root_level_secrets_become_environment_variables(client, monkeypatch):
+    """Streamlit Community Cloud keeps the keys in the app's secrets settings."""
+    monkeypatch.delenv("AUTOML_TEST_SECRET", raising=False)
+    monkeypatch.setenv("AUTOML_TEST_KEPT", "from the environment")
+    at = AppTest.from_file(APP_FILE, default_timeout=60)
+    at.secrets["automl_test_secret"] = "from secrets"
+    at.secrets["AUTOML_TEST_KEPT"] = "from secrets"
+    at.secrets["section"] = {"inner": "x"}
+    at.run()
+    import os
+
+    assert os.environ["AUTOML_TEST_SECRET"] == "from secrets"
+    assert os.environ["AUTOML_TEST_KEPT"] == "from the environment"
+    assert "SECTION" not in os.environ
+    monkeypatch.delenv("AUTOML_TEST_SECRET")

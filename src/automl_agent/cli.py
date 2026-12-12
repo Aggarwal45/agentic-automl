@@ -645,11 +645,49 @@ def app_(port: Annotated[int, typer.Option(min=1, max=65535, help="The port")] =
         typer.echo("Local mode: start the API and the worker too, each in its own terminal:")
         typer.echo("  uv run automl api      and      uv run automl worker")
     else:
-        typer.echo("Demo mode: start the worker too, in another terminal: uv run automl worker")
+        typer.echo("Demo mode: the app starts its own single worker (no API, no worker command).")
+        typer.echo("It deletes finished runs older than 24 hours in ARTIFACTS_DIR.")
     try:
         subprocess.run(app_command_line(port, settings.max_upload_mb), check=False)
     except KeyboardInterrupt:
         typer.echo("App stopped.")
+
+
+@app.command("make-demo-runs")
+def make_demo_runs(
+    out: Annotated[Path, typer.Option(help="Where the examples go (demo_runs/ is in Git)")] = Path(
+        "demo_runs"
+    ),
+) -> None:
+    """Make the finished examples of the public demo (Phase 11) from the 3 shareable
+    samples, with the demo's limits. Shows the time and peak memory of each run.
+
+    Uses the LLM set in .env (about 20 calls). Works in its own new folder under
+    artifacts/demo_build, so your other runs are not touched.
+    """
+    from automl_agent.services import db as database
+    from automl_agent.services import demo
+
+    work = Path(get_settings().artifacts_dir) / "demo_build" / new_run_id()
+    settings = get_settings().model_copy(
+        update={"artifacts_dir": work, "database_path": work / "automl.db"}
+    )
+    for problem in setup_problems(settings):
+        typer.echo(f"Warning: {problem}")
+    typer.echo(f"Running the samples one at a time (at most {demo.MAX_MINUTES} minutes each)...")
+    built = demo.build_examples(settings, out)
+    table = Table("Sample", "Status", "Minutes", "Peak memory (GB)", "Problems")
+    for b in built:
+        table.add_row(
+            b.sample, b.status, f"{b.minutes:.2f}", f"{b.peak_gb:.2f}", "; ".join(b.problems)
+        )
+    Console(width=max(Console().width, 120)).print(table)
+    calls = database.count_llm_calls_since(settings.database_path, "0")
+    typer.echo(f"LLM calls sent: {calls}. Work folder: {work}")
+    if any(b.problems for b in built):
+        typer.echo("Not exported: fix the problems above first.", err=True)
+        raise typer.Exit(code=1)
+    typer.echo(f"Exported to {out}/ (without the data rows). Check them, then commit them.")
 
 
 @app.command("check-llm")

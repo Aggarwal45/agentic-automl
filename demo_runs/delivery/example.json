@@ -1,0 +1,32 @@
+{
+  "title": "Delivery time: made-up demo data (a number)",
+  "credit": null,
+  "sample": "delivery",
+  "run": {
+    "id": "9b0bbe2561794035e006bba4e21dbabc",
+    "created_at": "2026-12-12T14:17:18+00:00",
+    "updated_at": "2026-12-12T14:19:53+00:00",
+    "status": "done",
+    "next_stage": "profiling",
+    "query": "Predict delivery_minutes for each order.",
+    "file_name": "made_up_delivery_times.csv",
+    "upload_path": null,
+    "run_dir": null,
+    "seed": 42,
+    "auto_confirm": 1,
+    "time_limit_seconds": 180.0,
+    "worked_seconds": 155.39099999999598,
+    "task_json": "{\"supported\":true,\"problem_type\":\"regression\",\"target\":\"delivery_minutes\",\"positive_label\":null,\"metric\":\"rmse\",\"metric_quote\":null,\"split\":\"random\",\"split_column\":null,\"confidence\":1.0,\"reason\":\"The goal is to predict the numeric column delivery_minutes for each order, which is a regression task.\",\"alternatives\":[]}",
+    "question_json": null,
+    "answer_json": "{}",
+    "state_json": "{\"decisions\": [{\"step\": \"understand_task\", \"source\": \"groq\", \"model\": \"openai/gpt-oss-120b\", \"prompt_version\": \"3.1\", \"attempts\": 1, \"from_cache\": false, \"problems\": []}, {\"step\": \"plan_cleaning\", \"source\": \"groq\", \"model\": \"openai/gpt-oss-120b\", \"prompt_version\": \"1.1\", \"attempts\": 1, \"from_cache\": false, \"problems\": []}], \"llm_calls\": 4, \"llm_tokens\": 7255, \"cleaning_target\": \"delivery_minutes\", \"cleaning_plan\": {\"strip_whitespace\": true, \"missing_values\": [], \"steps\": [{\"action\": \"parse_number\", \"column\": \"distance_km\", \"number_format\": {\"decimal\": \".\", \"thousands\": \"\", \"currency\": null, \"percent\": false}, \"reason\": \"numbers are stored as text\"}, {\"action\": \"parse_number\", \"column\": \"items\", \"number_format\": {\"decimal\": \".\", \"thousands\": \"\", \"currency\": null, \"percent\": false}, \"reason\": \"numbers are stored as text\"}, {\"action\": \"parse_number\", \"column\": \"hour_of_day\", \"number_format\": {\"decimal\": \".\", \"thousands\": \"\", \"currency\": null, \"percent\": false}, \"reason\": \"numbers are stored as text\"}, {\"action\": \"parse_number\", \"column\": \"courier_experience_years\", \"number_format\": {\"decimal\": \".\", \"thousands\": \"\", \"currency\": null, \"percent\": false}, \"reason\": \"numbers are stored as text\"}, {\"action\": \"parse_number\", \"column\": \"delivery_minutes\", \"number_format\": {\"decimal\": \".\", \"thousands\": \"\", \"currency\": null, \"percent\": false}, \"reason\": \"numbers are stored as text\"}]}}",
+    "best_model": "catboost",
+    "metric": "rmse",
+    "cv_score": 4.665201315364576,
+    "test_score": 5.0298119368776035,
+    "error": null,
+    "cancel_requested": 0,
+    "worker_id": null,
+    "heartbeat_at": null
+  }
+}

@@ -1,0 +1,10 @@
+[
+  {
+    "id": 1,
+    "run_id": "495927af8ffd1b15f23906d885dcb98b",
+    "round_number": 0,
+    "plan_json": "{\"drop\":[],\"impute\":[],\"encode\":[],\"new_features\":[],\"selection\":\"none\",\"imbalance\":\"none\",\"target_transform\":\"none\",\"models\":[\"linear\",\"random_forest\",\"xgboost\",\"lightgbm\",\"catboost\"],\"rationale\":\"Default plan: automatic settings for every column, all models.\"}",
+    "fold_scores_json": "[0.7419553187128509, 0.6660613397901534, 0.7320419693301049, 0.7017756255044391, 0.8470540758676351]",
+    "accepted": 1
+  }
+]

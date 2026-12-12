@@ -1,0 +1,13 @@
+{
+  "supported": true,
+  "problem_type": "binary",
+  "target": "left_company",
+  "positive_label": "yes",
+  "metric": "roc_auc",
+  "metric_quote": null,
+  "split": "stratified",
+  "split_column": null,
+  "confidence": 0.99,
+  "reason": "The goal is to predict the left_company column, a binary classification task.",
+  "alternatives": []
+}

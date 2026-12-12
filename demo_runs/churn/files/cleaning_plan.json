@@ -1,0 +1,112 @@
+{
+  "strip_whitespace": true,
+  "missing_values": [],
+  "steps": [
+    {
+      "action": "map_values",
+      "column": "gender",
+      "mapping": [
+        {
+          "source": "f",
+          "target": "female"
+        },
+        {
+          "source": "female",
+          "target": "female"
+        },
+        {
+          "source": "m",
+          "target": "male"
+        },
+        {
+          "source": "male",
+          "target": "male"
+        }
+      ],
+      "ignore_case": true,
+      "reason": "merge spellings of the same label"
+    },
+    {
+      "action": "map_values",
+      "column": "city",
+      "mapping": [
+        {
+          "source": "chennai",
+          "target": "Chennai"
+        },
+        {
+          "source": "delhi",
+          "target": "Delhi"
+        },
+        {
+          "source": "pune",
+          "target": "Pune"
+        }
+      ],
+      "ignore_case": true,
+      "reason": "merge spellings of the same label"
+    },
+    {
+      "action": "parse_number",
+      "column": "age",
+      "number_format": {
+        "decimal": ".",
+        "thousands": "",
+        "currency": null,
+        "percent": false
+      },
+      "reason": "numbers are stored as text"
+    },
+    {
+      "action": "parse_number",
+      "column": "months_as_customer",
+      "number_format": {
+        "decimal": ".",
+        "thousands": "",
+        "currency": null,
+        "percent": false
+      },
+      "reason": "numbers are stored as text"
+    },
+    {
+      "action": "parse_number",
+      "column": "monthly_fee",
+      "number_format": {
+        "decimal": ".",
+        "thousands": ",",
+        "currency": "₹",
+        "percent": false
+      },
+      "reason": "numbers are stored as text"
+    },
+    {
+      "action": "parse_number",
+      "column": "support_calls_last_3_months",
+      "number_format": {
+        "decimal": ".",
+        "thousands": "",
+        "currency": null,
+        "percent": false
+      },
+      "reason": "numbers are stored as text"
+    },
+    {
+      "action": "parse_number",
+      "column": "late_payments",
+      "number_format": {
+        "decimal": ".",
+        "thousands": "",
+        "currency": null,
+        "percent": false
+      },
+      "reason": "numbers are stored as text"
+    },
+    {
+      "action": "set_missing_outside_range",
+      "column": "age",
+      "minimum": 0.0,
+      "maximum": 120.0,
+      "reason": "a person's age must be between 0 and 120"
+    }
+  ]
+}

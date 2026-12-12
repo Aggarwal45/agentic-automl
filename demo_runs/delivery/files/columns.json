@@ -1,0 +1,21 @@
+{
+  "target": "delivery_minutes",
+  "input_columns": [
+    "distance_km",
+    "items",
+    "kitchen",
+    "weather",
+    "hour_of_day",
+    "weekend",
+    "courier_experience_years"
+  ],
+  "kinds": {
+    "distance_km": "number",
+    "items": "number",
+    "kitchen": "category",
+    "weather": "category",
+    "hour_of_day": "number",
+    "weekend": "category",
+    "courier_experience_years": "number"
+  }
+}

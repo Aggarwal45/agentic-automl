@@ -1,0 +1,190 @@
+[
+  {
+    "id": 1,
+    "run_id": "495927af8ffd1b15f23906d885dcb98b",
+    "time": "2026-12-12T14:13:05+00:00",
+    "stage": "queued",
+    "message": "Run created for the file 'made_up_customer_churn.csv'. The proposal will be accepted automatically (auto_confirm).",
+    "details": null
+  },
+  {
+    "id": 2,
+    "run_id": "495927af8ffd1b15f23906d885dcb98b",
+    "time": "2026-12-12T14:13:05+00:00",
+    "stage": "profiling",
+    "message": "A worker started on this run.",
+    "details": null
+  },
+  {
+    "id": 3,
+    "run_id": "495927af8ffd1b15f23906d885dcb98b",
+    "time": "2026-12-12T14:13:12+00:00",
+    "stage": "profiling",
+    "message": "Reading the file: column types, missing values and duplicates.",
+    "details": null
+  },
+  {
+    "id": 4,
+    "run_id": "495927af8ffd1b15f23906d885dcb98b",
+    "time": "2026-12-12T14:13:12+00:00",
+    "stage": "profiling",
+    "message": "1,000 rows and 10 columns.",
+    "details": null
+  },
+  {
+    "id": 5,
+    "run_id": "495927af8ffd1b15f23906d885dcb98b",
+    "time": "2026-12-12T14:13:12+00:00",
+    "stage": "understanding",
+    "message": "Working out the task from your goal: target, problem type and metric.",
+    "details": null
+  },
+  {
+    "id": 6,
+    "run_id": "495927af8ffd1b15f23906d885dcb98b",
+    "time": "2026-12-12T14:13:14+00:00",
+    "stage": "understanding",
+    "message": "The proposal was accepted automatically (auto_confirm).",
+    "details": {
+      "kind": "confirm",
+      "proposal": {
+        "supported": true,
+        "problem_type": "binary",
+        "target": "left_company",
+        "positive_label": "yes",
+        "metric": "roc_auc",
+        "metric_quote": null,
+        "split": "stratified",
+        "split_column": null,
+        "confidence": 0.99,
+        "reason": "The goal is to predict the left_company column, a binary classification task.",
+        "alternatives": []
+      },
+      "decided_by": "groq (openai/gpt-oss-120b)",
+      "did_you_mean": null,
+      "choices": null,
+      "positive_classes": null,
+      "columns": [
+        "customer_id",
+        "gender",
+        "age",
+        "city",
+        "plan",
+        "months_as_customer",
+        "monthly_fee",
+        "support_calls_last_3_months",
+        "late_payments",
+        "left_company"
+      ],
+      "problems": [],
+      "can_accept": true,
+      "message": "I think you want to predict 'left_company' (binary), measured with ROC AUC. Send {} to accept, or change any field."
+    }
+  },
+  {
+    "id": 7,
+    "run_id": "495927af8ffd1b15f23906d885dcb98b",
+    "time": "2026-12-12T14:13:14+00:00",
+    "stage": "cleaning",
+    "message": "Planning the cleaning of the data.",
+    "details": null
+  },
+  {
+    "id": 8,
+    "run_id": "495927af8ffd1b15f23906d885dcb98b",
+    "time": "2026-12-12T14:13:14+00:00",
+    "stage": "cleaning",
+    "message": "Task: predict 'left_company' (binary), metric roc_auc.",
+    "details": null
+  },
+  {
+    "id": 9,
+    "run_id": "495927af8ffd1b15f23906d885dcb98b",
+    "time": "2026-12-12T14:13:15+00:00",
+    "stage": "cleaning",
+    "message": "Cleaning plan made by: groq (openai/gpt-oss-120b).",
+    "details": {
+      "steps": 8
+    }
+  },
+  {
+    "id": 10,
+    "run_id": "495927af8ffd1b15f23906d885dcb98b",
+    "time": "2026-12-12T14:13:16+00:00",
+    "stage": "splitting",
+    "message": "Cleaning the data, splitting the rows and locking the test set away.",
+    "details": null
+  },
+  {
+    "id": 11,
+    "run_id": "495927af8ffd1b15f23906d885dcb98b",
+    "time": "2026-12-12T14:13:16+00:00",
+    "stage": "exploring",
+    "message": "EDA and leakage checks, on the training rows only.",
+    "details": null
+  },
+  {
+    "id": 12,
+    "run_id": "495927af8ffd1b15f23906d885dcb98b",
+    "time": "2026-12-12T14:13:19+00:00",
+    "stage": "training",
+    "message": "Training the models with cross-validation, on the same folds.",
+    "details": null
+  },
+  {
+    "id": 13,
+    "run_id": "495927af8ffd1b15f23906d885dcb98b",
+    "time": "2026-12-12T14:13:41+00:00",
+    "stage": "training",
+    "message": "Round 0 (default plan):\n  Result: Round 0 (default plan): best model linear, CV ROC AUC 0.7378 (spread 0.0607).",
+    "details": null
+  },
+  {
+    "id": 14,
+    "run_id": "495927af8ffd1b15f23906d885dcb98b",
+    "time": "2026-12-12T14:13:41+00:00",
+    "stage": "reviewing",
+    "message": "Round 1: the LLM reviews the results.",
+    "details": null
+  },
+  {
+    "id": 15,
+    "run_id": "495927af8ffd1b15f23906d885dcb98b",
+    "time": "2026-12-12T14:14:13+00:00",
+    "stage": "training",
+    "message": "Stopped: The LLM said stop: Linear model has the highest CV ROC AUC (0.7378) with a small gap (0.0246), while all tree models show huge train\u2011CV gaps (>0.26) indicating severe over\u2011fitting. The SHAP importance shows only a few strong predictors (months_as_customer, support_calls_last_3_months, late_payments). Adding more complexity is unlikely to beat the linear model\u2019s stable performance, and no clear weak feature is evident to drop. Therefore the current plan is already optimal. Best plan: round 0.",
+    "details": null
+  },
+  {
+    "id": 16,
+    "run_id": "495927af8ffd1b15f23906d885dcb98b",
+    "time": "2026-12-12T14:14:13+00:00",
+    "stage": "tuning",
+    "message": "Tuning the best 2 models on the same folds.",
+    "details": null
+  },
+  {
+    "id": 17,
+    "run_id": "495927af8ffd1b15f23906d885dcb98b",
+    "time": "2026-12-12T14:15:00+00:00",
+    "stage": "testing",
+    "message": "Testing the winner once on the locked test set.",
+    "details": null
+  },
+  {
+    "id": 18,
+    "run_id": "495927af8ffd1b15f23906d885dcb98b",
+    "time": "2026-12-12T14:15:00+00:00",
+    "stage": "reporting",
+    "message": "Writing the report and the explanation.",
+    "details": null
+  },
+  {
+    "id": 19,
+    "run_id": "495927af8ffd1b15f23906d885dcb98b",
+    "time": "2026-12-12T14:15:05+00:00",
+    "stage": "done",
+    "message": "Done. Winner: linear. ROC AUC: CV 0.7378, test 0.7725.",
+    "details": null
+  }
+]

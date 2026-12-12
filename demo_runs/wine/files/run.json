@@ -1,0 +1,18 @@
+{
+  "file": "wine.csv",
+  "query": "Predict the cultivar of each wine from its chemical analysis.",
+  "created_at": "2026-12-12T14:16:17+00:00",
+  "stage": "done",
+  "seed": 42,
+  "time_limit_seconds": 158.75190000000293,
+  "n_trials": 30,
+  "sensitive": [],
+  "rows_loaded": 178,
+  "rows_cleaned": 178,
+  "problem_type_guessed": false,
+  "warnings": [],
+  "seconds_before_clock": 0.25,
+  "seconds_on_clock": 116.453,
+  "finished_at": "2026-12-12T14:17:18+00:00",
+  "full_report": true
+}

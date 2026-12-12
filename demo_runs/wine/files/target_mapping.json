@@ -1,0 +1,10 @@
+{
+  "problem_type": "multiclass",
+  "classes": [
+    "cultivar 1",
+    "cultivar 2",
+    "cultivar 3"
+  ],
+  "positive_label": null,
+  "positive_chosen_by": null
+}

@@ -1,0 +1,172 @@
+{
+  "made_from": "training data only",
+  "rows": 142,
+  "target": {
+    "share of cultivar 2": 0.4014,
+    "share of cultivar 1": 0.331,
+    "share of cultivar 3": 0.2676
+  },
+  "class_balance": {
+    "counts": {
+      "cultivar 2": 57,
+      "cultivar 1": 47,
+      "cultivar 3": 38
+    },
+    "smallest_class": "cultivar 3",
+    "smallest_share": 0.2676
+  },
+  "missing_pct": {
+    "alcohol": 0.0,
+    "malic_acid": 0.0,
+    "ash": 0.0,
+    "alcalinity_of_ash": 0.0,
+    "magnesium": 0.0,
+    "total_phenols": 0.0,
+    "flavanoids": 0.0,
+    "nonflavanoid_phenols": 0.0,
+    "proanthocyanins": 0.0,
+    "color_intensity": 0.0,
+    "hue": 0.0,
+    "od280/od315_of_diluted_wines": 0.0,
+    "proline": 0.0
+  },
+  "outliers": {
+    "alcohol": 0,
+    "malic_acid": 1,
+    "ash": 2,
+    "alcalinity_of_ash": 3,
+    "magnesium": 3,
+    "total_phenols": 0,
+    "flavanoids": 0,
+    "nonflavanoid_phenols": 0,
+    "proanthocyanins": 2,
+    "color_intensity": 2,
+    "hue": 1,
+    "od280/od315_of_diluted_wines": 0,
+    "proline": 0
+  },
+  "number_ranges": {
+    "alcohol": [
+      11.03,
+      14.83
+    ],
+    "malic_acid": [
+      0.74,
+      5.8
+    ],
+    "ash": [
+      1.36,
+      3.22
+    ],
+    "alcalinity_of_ash": [
+      10.6,
+      30.0
+    ],
+    "magnesium": [
+      70.0,
+      162.0
+    ],
+    "total_phenols": [
+      0.98,
+      3.88
+    ],
+    "flavanoids": [
+      0.34,
+      3.74
+    ],
+    "nonflavanoid_phenols": [
+      0.13,
+      0.63
+    ],
+    "proanthocyanins": [
+      0.42,
+      3.58
+    ],
+    "color_intensity": [
+      1.28,
+      13.0
+    ],
+    "hue": [
+      0.48,
+      1.71
+    ],
+    "od280/od315_of_diluted_wines": [
+      1.27,
+      3.92
+    ],
+    "proline": [
+      278.0,
+      1515.0
+    ]
+  },
+  "target_correlations": [],
+  "feature_pairs": [
+    {
+      "a": "total_phenols",
+      "b": "flavanoids",
+      "value": 0.8747
+    },
+    {
+      "a": "flavanoids",
+      "b": "od280/od315_of_diluted_wines",
+      "value": 0.7387
+    },
+    {
+      "a": "flavanoids",
+      "b": "proanthocyanins",
+      "value": 0.7263
+    },
+    {
+      "a": "total_phenols",
+      "b": "od280/od315_of_diluted_wines",
+      "value": 0.6838
+    },
+    {
+      "a": "total_phenols",
+      "b": "proanthocyanins",
+      "value": 0.6616
+    },
+    {
+      "a": "alcohol",
+      "b": "color_intensity",
+      "value": 0.6366
+    },
+    {
+      "a": "alcohol",
+      "b": "proline",
+      "value": 0.6035
+    },
+    {
+      "a": "malic_acid",
+      "b": "hue",
+      "value": -0.5929
+    },
+    {
+      "a": "proanthocyanins",
+      "b": "od280/od315_of_diluted_wines",
+      "value": 0.547
+    },
+    {
+      "a": "magnesium",
+      "b": "proline",
+      "value": 0.5344
+    }
+  ],
+  "plots": {
+    "target.png": "distribution of the target 'cultivar'",
+    "column_01.png": "flavanoids",
+    "column_02.png": "color_intensity",
+    "column_03.png": "proline",
+    "column_04.png": "od280/od315_of_diluted_wines",
+    "column_05.png": "hue",
+    "column_06.png": "alcohol",
+    "column_07.png": "total_phenols",
+    "column_08.png": "proanthocyanins",
+    "column_09.png": "malic_acid",
+    "column_10.png": "magnesium",
+    "column_11.png": "alcalinity_of_ash",
+    "column_12.png": "nonflavanoid_phenols"
+  },
+  "plot_rows": 142,
+  "warnings": []
+}

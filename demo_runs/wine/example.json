@@ -1,0 +1,32 @@
+{
+  "title": "Wine: real data (one of several answers)",
+  "credit": "Wine data: Aeberhard, S. & Forina, M. (1992). Wine [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C5PC7J. Licence: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Loaded from the copy in scikit-learn; the class column was renamed to 'cultivar' and its values to 'cultivar 1' to 'cultivar 3'.",
+  "sample": "wine",
+  "run": {
+    "id": "8d08d56f81e924f35846535795f76943",
+    "created_at": "2026-12-12T14:15:06+00:00",
+    "updated_at": "2026-12-12T14:17:18+00:00",
+    "status": "done",
+    "next_stage": "profiling",
+    "query": "Predict the cultivar of each wine from its chemical analysis.",
+    "file_name": "wine.csv",
+    "upload_path": null,
+    "run_dir": null,
+    "seed": 42,
+    "auto_confirm": 1,
+    "time_limit_seconds": 180.0,
+    "worked_seconds": 132.20300000000134,
+    "task_json": "{\"supported\":true,\"problem_type\":\"multiclass\",\"target\":\"cultivar\",\"positive_label\":null,\"metric\":\"f1_macro\",\"metric_quote\":null,\"split\":\"stratified\",\"split_column\":null,\"confidence\":0.99,\"reason\":\"The goal is to predict the categorical column 'cultivar' from the other numeric features, which is a multiclass classification problem.\",\"alternatives\":[]}",
+    "question_json": null,
+    "answer_json": "{}",
+    "state_json": "{\"decisions\": [{\"step\": \"understand_task\", \"source\": \"groq\", \"model\": \"openai/gpt-oss-120b\", \"prompt_version\": \"3.1\", \"attempts\": 1, \"from_cache\": false, \"problems\": []}, {\"step\": \"plan_cleaning\", \"source\": \"groq\", \"model\": \"openai/gpt-oss-120b\", \"prompt_version\": \"1.1\", \"attempts\": 1, \"from_cache\": false, \"problems\": []}], \"llm_calls\": 4, \"llm_tokens\": 8015, \"cleaning_target\": \"cultivar\", \"cleaning_plan\": {\"strip_whitespace\": true, \"missing_values\": [], \"steps\": [{\"action\": \"parse_number\", \"column\": \"alcohol\", \"number_format\": {\"decimal\": \".\", \"thousands\": \"\", \"currency\": null, \"percent\": false}, \"reason\": \"numbers are stored as text\"}, {\"action\": \"parse_number\", \"column\": \"malic_acid\", \"number_format\": {\"decimal\": \".\", \"thousands\": \"\", \"currency\": null, \"percent\": false}, \"reason\": \"numbers are stored as text\"}, {\"action\": \"parse_number\", \"column\": \"ash\", \"number_format\": {\"decimal\": \".\", \"thousands\": \"\", \"currency\": null, \"percent\": false}, \"reason\": \"numbers are stored as text\"}, {\"action\": \"parse_number\", \"column\": \"alcalinity_of_ash\", \"number_format\": {\"decimal\": \".\", \"thousands\": \"\", \"currency\": null, \"percent\": false}, \"reason\": \"numbers are stored as text\"}, {\"action\": \"parse_number\", \"column\": \"magnesium\", \"number_format\": {\"decimal\": \".\", \"thousands\": \"\", \"currency\": null, \"percent\": false}, \"reason\": \"numbers are stored as text\"}, {\"action\": \"parse_number\", \"column\": \"total_phenols\", \"number_format\": {\"decimal\": \".\", \"thousands\": \"\", \"currency\": null, \"percent\": false}, \"reason\": \"numbers are stored as text\"}, {\"action\": \"parse_number\", \"column\": \"flavanoids\", \"number_format\": {\"decimal\": \".\", \"thousands\": \"\", \"currency\": null, \"percent\": false}, \"reason\": \"numbers are stored as text\"}, {\"action\": \"parse_number\", \"column\": \"nonflavanoid_phenols\", \"number_format\": {\"decimal\": \".\", \"thousands\": \"\", \"currency\": null, \"percent\": false}, \"reason\": \"numbers are stored as text\"}, {\"action\": \"parse_number\", \"column\": \"proanthocyanins\", \"number_format\": {\"decimal\": \".\", \"thousands\": \"\", \"currency\": null, \"percent\": false}, \"reason\": \"numbers are stored as text\"}, {\"action\": \"parse_number\", \"column\": \"color_intensity\", \"number_format\": {\"decimal\": \".\", \"thousands\": \"\", \"currency\": null, \"percent\": false}, \"reason\": \"numbers are stored as text\"}, {\"action\": \"parse_number\", \"column\": \"hue\", \"number_format\": {\"decimal\": \".\", \"thousands\": \"\", \"currency\": null, \"percent\": false}, \"reason\": \"numbers are stored as text\"}, {\"action\": \"parse_number\", \"column\": \"od280/od315_of_diluted_wines\", \"number_format\": {\"decimal\": \".\", \"thousands\": \"\", \"currency\": null, \"percent\": false}, \"reason\": \"numbers are stored as text\"}, {\"action\": \"parse_number\", \"column\": \"proline\", \"number_format\": {\"decimal\": \".\", \"thousands\": \"\", \"currency\": null, \"percent\": false}, \"reason\": \"numbers are stored as text\"}]}}",
+    "best_model": "lightgbm",
+    "metric": "f1_macro",
+    "cv_score": 0.986220453093518,
+    "test_score": 0.974320987654321,
+    "error": null,
+    "cancel_requested": 0,
+    "worker_id": null,
+    "heartbeat_at": null
+  }
+}

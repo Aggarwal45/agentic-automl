@@ -1,0 +1,49 @@
+{
+  "model": "catboost",
+  "params": {
+    "iterations": 900,
+    "learning_rate": 0.020589728197687916,
+    "depth": 5,
+    "l2_leaf_reg": 1.5254729458052607
+  },
+  "trial": 5,
+  "fold_scores": [
+    -4.532942814750338,
+    -4.5337537298743324,
+    -4.731062445818895,
+    -4.301103699753153,
+    -5.227143886626162
+  ],
+  "mean": -4.665201315364576,
+  "std": 0.31223548623135977,
+  "seconds": 3.53,
+  "runner_up": "lightgbm",
+  "practically_equal": false,
+  "reason": "CatBoost had the best CV RMSE (4.6652, against 4.7332 for LightGBM). The difference is larger than the normal ups and downs between folds, so CatBoost is really better.",
+  "metric": "rmse",
+  "seed": 42,
+  "threshold": 0.5,
+  "threshold_details": {
+    "value": 0.5,
+    "searched": false,
+    "rows": 640,
+    "score_at_default": null,
+    "score_at_value": null,
+    "note": "Not needed: the predicted value is used as it is."
+  },
+  "model_sha256": "26127346ce2b1f412a14fdcc9eca23efb90f99a10a5e904b6f541787b7443835",
+  "train_score": -2.703651442039735,
+  "cv_scores_final": [
+    -4.532942814750338,
+    -4.5337537298743324,
+    -4.731062445818895,
+    -4.301103699753153,
+    -5.227143886626162
+  ],
+  "cv_mean_final": -4.665201315364576,
+  "cv_std_final": 0.31223548623135977,
+  "dummy": {
+    "mean": 38.0546875
+  },
+  "saved_at": "2026-12-12T14:19:50+00:00"
+}

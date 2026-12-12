@@ -9,9 +9,10 @@ column named "![x](http://...)" would load a picture from another site.
 
 import streamlit as st
 
-from automl_agent.config import get_settings
+from automl_agent.config import Settings, get_settings
+from automl_agent.services import demo
 from automl_agent.ui import texts
-from automl_agent.ui.client import AppError, make_client
+from automl_agent.ui.client import AppError, DemoClient, make_client
 
 # Tests put a client here (the fake LLM and a temporary database), so .env is never read.
 TEST_CLIENT = None
@@ -21,8 +22,22 @@ def get_client():
     if TEST_CLIENT is not None:
         return TEST_CLIENT
     if "client" not in st.session_state:
-        st.session_state.client = make_client(get_settings())
+        settings = get_settings()
+        if settings.app_mode == "demo":
+            settings = demo.demo_settings(settings)
+            started = start_demo(settings)
+            st.session_state.client = DemoClient(settings, started.examples)
+        else:
+            st.session_state.client = make_client(settings)
     return st.session_state.client
+
+
+@st.cache_resource
+def start_demo(_settings: Settings) -> demo.Demo:
+    """Public demo (Phase 11): install the finished examples and start exactly ONE worker
+    for all visitors. st.cache_resource runs this once per Streamlit server, not once per
+    visitor. (The "_" tells Streamlit not to hash the settings.)"""
+    return demo.start(_settings)
 
 
 def show_text(text) -> None:

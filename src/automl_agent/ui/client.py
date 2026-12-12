@@ -14,7 +14,7 @@ from pydantic import ValidationError
 
 from automl_agent.agent.providers import chosen_providers
 from automl_agent.config import Settings
-from automl_agent.services import runs
+from automl_agent.services import demo, runs
 from automl_agent.services.uploads import NotCsv, TooLarge, save_upload
 
 TIMEOUT_SECONDS = 60  # an upload of a big file can take a while
@@ -26,12 +26,13 @@ KIND_FOR_ERROR = {
     TooLarge: "too_large",
     NotCsv: "not_csv",
     runs.BadAnswer: "bad_answer",
+    demo.DemoBusy: "busy",
 }
 
 
 class AppError(Exception):
     """Something the user can act on. kind: not_found, conflict, too_large, not_csv,
-    bad_answer, offline or error. The message is the server's own explanation."""
+    bad_answer, busy (demo), offline or error. The message is the server's own explanation."""
 
     def __init__(self, kind: str, message: str):
         super().__init__(message)
@@ -51,20 +52,34 @@ def info(settings: Settings) -> dict:
         "provider": " and ".join(used) if used else "none",
         "max_upload_mb": settings.max_upload_mb,
         "max_minutes": settings.run_max_minutes,
+        "max_rows": settings.max_rows,
+        "runs_per_day": demo.RUNS_PER_DAY if settings.app_mode == "demo" else None,
     }
 
 
 class DemoClient:
-    """Calls services/runs.py in this process (no API)."""
+    """Calls services/runs.py in this process (no API).
 
-    def __init__(self, settings: Settings):
+    With APP_MODE=demo (Phase 11) a new run is refused while another one works or after
+    20 runs today (services/demo.py). examples: the finished example runs (id, title,
+    goal, credit) that the Start screen offers.
+    """
+
+    def __init__(self, settings: Settings, examples: list[dict] | None = None):
         self.settings = settings
+        self.example_runs = examples or []
 
     def info(self) -> dict:
         return info(self.settings)
 
+    def examples(self) -> list[dict]:
+        return self.example_runs
+
     def create_run(self, name: str, data: BinaryIO, query: str, max_minutes: float | None):
         def create():
+            if self.settings.app_mode == "demo":
+                ids = tuple(e["id"] for e in self.example_runs)
+                demo.check_can_start(self.settings, ids)  # before the upload is saved
             folder = runs.uploads_folder(self.settings)
             path = save_upload(folder, name, data, self.settings.max_upload_mb)
             view = runs.create_run(self.settings, path, name, query, max_minutes=max_minutes)
@@ -136,6 +151,9 @@ class LocalClient:
 
     def info(self) -> dict:
         return info(self.settings)
+
+    def examples(self) -> list[dict]:
+        return []  # the finished examples are part of the public demo only
 
     def create_run(self, name: str, data: BinaryIO, query: str, max_minutes: float | None):
         form = {"query": query}

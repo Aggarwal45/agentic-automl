@@ -1,0 +1,7 @@
+{
+  "text": "The default plan from round 0 was kept because it was the best plan. The linear model won with a CV ROC AUC of 0.7378 and spread 0.0607. On the test set of 200 rows it achieved a ROC AUC of 0.7725 with a 95% range from 0.6935 to 0.8425. The LLM review recommended stopping, so the agent stopped after this plan. A simple guess would only score 0.5000.",
+  "source": "llm",
+  "provider": "groq",
+  "model": "openai/gpt-oss-120b",
+  "problems": []
+}

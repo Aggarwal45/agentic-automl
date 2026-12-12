@@ -1,0 +1,18 @@
+{
+  "file": "made_up_delivery_times.csv",
+  "query": "Predict delivery_minutes for each order.",
+  "created_at": "2026-12-12T14:18:33+00:00",
+  "stage": "done",
+  "seed": 42,
+  "time_limit_seconds": 159.8345999999976,
+  "n_trials": 30,
+  "sensitive": [],
+  "rows_loaded": 800,
+  "rows_cleaned": 800,
+  "problem_type_guessed": false,
+  "warnings": [],
+  "seconds_before_clock": 0.141,
+  "seconds_on_clock": 143.703,
+  "finished_at": "2026-12-12T14:19:53+00:00",
+  "full_report": true
+}

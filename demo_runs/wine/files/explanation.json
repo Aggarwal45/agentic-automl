@@ -1,0 +1,7 @@
+{
+  "text": "The default plan (round\u202f0) was kept because it was the best plan. It used a random_forest model with a CV macro\u202fF1 of 0.9791 (spread\u202f0.0171). After tuning, the lightgbm model became the winner with a CV macro\u202fF1 of 0.9862 (spread\u202f0.0169). On the 36 test rows the lightgbm achieved a macro\u202fF1 of 0.9743. The 95\u202f% range for this test score is from 0.9077 to 1.0000, far above the simple guess score of 0.1867.",
+  "source": "llm",
+  "provider": "groq",
+  "model": "openai/gpt-oss-120b",
+  "problems": []
+}

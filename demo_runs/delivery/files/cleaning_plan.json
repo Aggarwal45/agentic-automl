@@ -1,0 +1,61 @@
+{
+  "strip_whitespace": true,
+  "missing_values": [],
+  "steps": [
+    {
+      "action": "parse_number",
+      "column": "distance_km",
+      "number_format": {
+        "decimal": ".",
+        "thousands": "",
+        "currency": null,
+        "percent": false
+      },
+      "reason": "numbers are stored as text"
+    },
+    {
+      "action": "parse_number",
+      "column": "items",
+      "number_format": {
+        "decimal": ".",
+        "thousands": "",
+        "currency": null,
+        "percent": false
+      },
+      "reason": "numbers are stored as text"
+    },
+    {
+      "action": "parse_number",
+      "column": "hour_of_day",
+      "number_format": {
+        "decimal": ".",
+        "thousands": "",
+        "currency": null,
+        "percent": false
+      },
+      "reason": "numbers are stored as text"
+    },
+    {
+      "action": "parse_number",
+      "column": "courier_experience_years",
+      "number_format": {
+        "decimal": ".",
+        "thousands": "",
+        "currency": null,
+        "percent": false
+      },
+      "reason": "numbers are stored as text"
+    },
+    {
+      "action": "parse_number",
+      "column": "delivery_minutes",
+      "number_format": {
+        "decimal": ".",
+        "thousands": "",
+        "currency": null,
+        "percent": false
+      },
+      "reason": "numbers are stored as text"
+    }
+  ]
+}

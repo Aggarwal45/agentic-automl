@@ -1,0 +1,60 @@
+{
+  "method": "SHAP",
+  "rows": 28,
+  "features": [
+    {
+      "feature": "flavanoids",
+      "value": 0.6100175161635987
+    },
+    {
+      "feature": "proline",
+      "value": 0.5892051045689907
+    },
+    {
+      "feature": "color_intensity",
+      "value": 0.4210339278653615
+    },
+    {
+      "feature": "alcohol",
+      "value": 0.3938352248499051
+    },
+    {
+      "feature": "hue",
+      "value": 0.2622722665107185
+    },
+    {
+      "feature": "od280/od315_of_diluted_wines",
+      "value": 0.18637188416731432
+    },
+    {
+      "feature": "malic_acid",
+      "value": 0.08241708846618352
+    },
+    {
+      "feature": "ash",
+      "value": 0.0694318949997182
+    },
+    {
+      "feature": "alcalinity_of_ash",
+      "value": 0.03386075788538488
+    },
+    {
+      "feature": "proanthocyanins",
+      "value": 0.021910859556655764
+    },
+    {
+      "feature": "total_phenols",
+      "value": 0.0070243626418659754
+    },
+    {
+      "feature": "magnesium",
+      "value": 0.004739633045580209
+    },
+    {
+      "feature": "nonflavanoid_phenols",
+      "value": 0.0
+    }
+  ],
+  "shap_error": "",
+  "note": "Measured on 28 training rows that this copy of the winning model did not learn from (it learned from the other 114 training rows)."
+}

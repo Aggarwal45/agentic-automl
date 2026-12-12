@@ -1,0 +1,49 @@
+{
+  "model": "linear",
+  "params": {
+    "alpha": 1.0129197956845732
+  },
+  "trial": 10,
+  "fold_scores": [
+    0.7419553187128509,
+    0.6662631154156577,
+    0.7320419693301049,
+    0.7017756255044391,
+    0.8470540758676351
+  ],
+  "mean": 0.7378180209661376,
+  "std": 0.060666554994569494,
+  "seconds": 0.33,
+  "runner_up": "catboost",
+  "practically_equal": false,
+  "reason": "Logistic regression had the best CV ROC AUC (0.7378, against 0.7203 for CatBoost). The difference is larger than the normal ups and downs between folds, so Logistic regression is really better.",
+  "metric": "roc_auc",
+  "seed": 42,
+  "threshold": 0.5,
+  "threshold_details": {
+    "value": 0.5,
+    "searched": false,
+    "rows": 800,
+    "score_at_default": null,
+    "score_at_value": null,
+    "note": "The main metric does not depend on a threshold, so the usual 0.5 is used: a row is predicted positive when the model gives it a chance of 50% or more."
+  },
+  "model_sha256": "23d0fd9e4298ec9283a9a2db1cec39285591859d5fccca8d0a84afc489d068ef",
+  "train_score": 0.7601502602838429,
+  "cv_scores_final": [
+    0.7419553187128509,
+    0.6662631154156577,
+    0.7320419693301049,
+    0.7017756255044391,
+    0.8470540758676351
+  ],
+  "cv_mean_final": 0.7378180209661376,
+  "cv_std_final": 0.060666554994569494,
+  "dummy": {
+    "class_shares": [
+      0.73875,
+      0.26125
+    ]
+  },
+  "saved_at": "2026-12-12T14:15:00+00:00"
+}

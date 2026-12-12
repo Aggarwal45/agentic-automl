@@ -1,0 +1,251 @@
+{
+  "rows": 800,
+  "n_columns": 9,
+  "encoding": "utf-8",
+  "separator": ",",
+  "duplicate_rows": 0,
+  "missing_values": [
+    "",
+    "?",
+    "#N/A",
+    "#N/A N/A",
+    "#NA",
+    "-1.#IND",
+    "-1.#QNAN",
+    "-NaN",
+    "-nan",
+    "1.#IND",
+    "1.#QNAN",
+    "<NA>",
+    "N/A",
+    "NA",
+    "NULL",
+    "NaN",
+    "None",
+    "n/a",
+    "nan",
+    "null"
+  ],
+  "notes": [],
+  "columns": [
+    {
+      "name": "order_id",
+      "kind": "id",
+      "missing_pct": 0.0,
+      "n_unique": 800,
+      "samples": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5"
+      ],
+      "minimum": null,
+      "maximum": null,
+      "median": null,
+      "skew": null,
+      "outliers": null,
+      "warnings": [],
+      "number_format": null,
+      "date_formats": null,
+      "label_mapping": []
+    },
+    {
+      "name": "distance_km",
+      "kind": "number",
+      "missing_pct": 0.0,
+      "n_unique": 131,
+      "samples": [
+        "1.0",
+        "0.2",
+        "1.6",
+        "7.1",
+        "6.3"
+      ],
+      "minimum": 0.1,
+      "maximum": 18.5,
+      "median": 3.5,
+      "skew": 1.35,
+      "outliers": 26,
+      "warnings": [],
+      "number_format": {
+        "decimal": ".",
+        "thousands": "",
+        "currency": null,
+        "percent": false
+      },
+      "date_formats": null,
+      "label_mapping": []
+    },
+    {
+      "name": "items",
+      "kind": "number",
+      "missing_pct": 0.0,
+      "n_unique": 8,
+      "samples": [
+        "1",
+        "7",
+        "8",
+        "2",
+        "4"
+      ],
+      "minimum": 1.0,
+      "maximum": 8.0,
+      "median": 5.0,
+      "skew": -0.1,
+      "outliers": 0,
+      "warnings": [],
+      "number_format": {
+        "decimal": ".",
+        "thousands": "",
+        "currency": null,
+        "percent": false
+      },
+      "date_formats": null,
+      "label_mapping": []
+    },
+    {
+      "name": "kitchen",
+      "kind": "category",
+      "missing_pct": 0.0,
+      "n_unique": 5,
+      "samples": [
+        "pizza",
+        "burger",
+        "salad",
+        "sushi",
+        "biryani"
+      ],
+      "minimum": null,
+      "maximum": null,
+      "median": null,
+      "skew": null,
+      "outliers": null,
+      "warnings": [],
+      "number_format": null,
+      "date_formats": null,
+      "label_mapping": []
+    },
+    {
+      "name": "weather",
+      "kind": "category",
+      "missing_pct": 0.0,
+      "n_unique": 4,
+      "samples": [
+        "rainy",
+        "sunny",
+        "cloudy",
+        "stormy"
+      ],
+      "minimum": null,
+      "maximum": null,
+      "median": null,
+      "skew": null,
+      "outliers": null,
+      "warnings": [],
+      "number_format": null,
+      "date_formats": null,
+      "label_mapping": []
+    },
+    {
+      "name": "hour_of_day",
+      "kind": "number",
+      "missing_pct": 0.0,
+      "n_unique": 14,
+      "samples": [
+        "13",
+        "17",
+        "22",
+        "11",
+        "15"
+      ],
+      "minimum": 10.0,
+      "maximum": 23.0,
+      "median": 17.0,
+      "skew": -0.06,
+      "outliers": 0,
+      "warnings": [],
+      "number_format": {
+        "decimal": ".",
+        "thousands": "",
+        "currency": null,
+        "percent": false
+      },
+      "date_formats": null,
+      "label_mapping": []
+    },
+    {
+      "name": "weekend",
+      "kind": "category",
+      "missing_pct": 0.0,
+      "n_unique": 2,
+      "samples": [
+        "no",
+        "yes"
+      ],
+      "minimum": null,
+      "maximum": null,
+      "median": null,
+      "skew": null,
+      "outliers": null,
+      "warnings": [],
+      "number_format": null,
+      "date_formats": null,
+      "label_mapping": []
+    },
+    {
+      "name": "courier_experience_years",
+      "kind": "number",
+      "missing_pct": 0.0,
+      "n_unique": 61,
+      "samples": [
+        "2.4",
+        "2.6",
+        "2.1",
+        "0.2",
+        "0.1"
+      ],
+      "minimum": 0.0,
+      "maximum": 6.0,
+      "median": 3.0,
+      "skew": 0.01,
+      "outliers": 0,
+      "warnings": [],
+      "number_format": {
+        "decimal": ".",
+        "thousands": "",
+        "currency": null,
+        "percent": false
+      },
+      "date_formats": null,
+      "label_mapping": []
+    },
+    {
+      "name": "delivery_minutes",
+      "kind": "number",
+      "missing_pct": 0.0,
+      "n_unique": 67,
+      "samples": [
+        "26.0",
+        "29.0",
+        "20.0",
+        "46.0",
+        "52.0"
+      ],
+      "minimum": 8.0,
+      "maximum": 85.0,
+      "median": 36.0,
+      "skew": 0.72,
+      "outliers": 18,
+      "warnings": [],
+      "number_format": {
+        "decimal": ".",
+        "thousands": "",
+        "currency": null,
+        "percent": false
+      },
+      "date_formats": null,
+      "label_mapping": []
+    }
+  ]
+}

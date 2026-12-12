@@ -1,0 +1,298 @@
+{
+  "record": {
+    "number": 0,
+    "made_by": "default plan",
+    "diagnosis": "",
+    "changes": [],
+    "best_model": "random_forest",
+    "score": 0.9791242812914639,
+    "spread": 0.01706160674664568,
+    "fold_scores": [
+      0.9645191409897292,
+      0.9645191409897292,
+      1.0,
+      1.0,
+      0.9665831244778613
+    ],
+    "gain": null,
+    "needed": null,
+    "kept": true,
+    "outcome": "Round 0 (default plan): best model random_forest, CV macro F1 0.9791 (spread 0.0171).",
+    "seconds": 9.3
+  },
+  "plan": {
+    "drop": [],
+    "impute": [],
+    "encode": [],
+    "new_features": [],
+    "selection": "none",
+    "imbalance": "none",
+    "target_transform": "none",
+    "models": [
+      "linear",
+      "random_forest",
+      "xgboost",
+      "lightgbm",
+      "catboost"
+    ],
+    "rationale": "Default plan: automatic settings for every column, all models."
+  },
+  "models": [
+    {
+      "model": "dummy",
+      "status": "ok",
+      "fold_scores": [
+        0.18333333333333335,
+        0.18333333333333335,
+        0.19999999999999998,
+        0.19999999999999998,
+        0.18803418803418803
+      ],
+      "train_scores": [
+        0.1928721174004193,
+        0.1928721174004193,
+        0.18867924528301885,
+        0.18867924528301885,
+        0.19166666666666665
+      ],
+      "mean": 0.19094017094017093,
+      "std": 0.007593861976492696,
+      "train_mean": 0.19095387840670858,
+      "seconds": 0.09,
+      "error": "",
+      "warnings": []
+    },
+    {
+      "model": "linear",
+      "status": "ok",
+      "fold_scores": [
+        0.9296296296296296,
+        0.9645191409897292,
+        1.0,
+        1.0,
+        0.9665831244778613
+      ],
+      "train_scores": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mean": 0.9721463790194441,
+      "std": 0.02626193802136313,
+      "train_mean": 1.0,
+      "seconds": 0.13,
+      "error": "",
+      "warnings": []
+    },
+    {
+      "model": "random_forest",
+      "status": "ok",
+      "fold_scores": [
+        0.9645191409897292,
+        0.9645191409897292,
+        1.0,
+        1.0,
+        0.9665831244778613
+      ],
+      "train_scores": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mean": 0.9791242812914639,
+      "std": 0.01706160674664568,
+      "train_mean": 1.0,
+      "seconds": 2.41,
+      "error": "",
+      "warnings": []
+    },
+    {
+      "model": "xgboost",
+      "status": "ok",
+      "fold_scores": [
+        0.9645191409897292,
+        0.9325452669105919,
+        1.0,
+        1.0,
+        0.9665831244778613
+      ],
+      "train_scores": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mean": 0.9727295064756365,
+      "std": 0.025327142975947167,
+      "train_mean": 1.0,
+      "seconds": 2.21,
+      "error": "",
+      "warnings": []
+    },
+    {
+      "model": "lightgbm",
+      "status": "ok",
+      "fold_scores": [
+        0.9645191409897292,
+        0.9645191409897292,
+        1.0,
+        1.0,
+        0.9665831244778613
+      ],
+      "train_scores": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mean": 0.9791242812914639,
+      "std": 0.01706160674664568,
+      "train_mean": 1.0,
+      "seconds": 0.52,
+      "error": "",
+      "warnings": []
+    },
+    {
+      "model": "catboost",
+      "status": "ok",
+      "fold_scores": [
+        0.9645191409897292,
+        0.9311858076563958,
+        1.0,
+        0.9670588235294119,
+        0.9665831244778613
+      ],
+      "train_scores": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mean": 0.9658693793306796,
+      "std": 0.021778874004744223,
+      "train_mean": 1.0,
+      "seconds": 3.95,
+      "error": "",
+      "warnings": []
+    }
+  ],
+  "recipe": {
+    "input_columns": [
+      "alcohol",
+      "malic_acid",
+      "ash",
+      "alcalinity_of_ash",
+      "magnesium",
+      "total_phenols",
+      "flavanoids",
+      "nonflavanoid_phenols",
+      "proanthocyanins",
+      "color_intensity",
+      "hue",
+      "od280/od315_of_diluted_wines",
+      "proline"
+    ],
+    "features": [],
+    "rules": {
+      "alcohol": {
+        "kind": "number",
+        "impute": "median",
+        "flag": true,
+        "encode": null,
+        "note": "number: median + missing flag (if any are missing)"
+      },
+      "malic_acid": {
+        "kind": "number",
+        "impute": "median",
+        "flag": true,
+        "encode": null,
+        "note": "number: median + missing flag (if any are missing)"
+      },
+      "ash": {
+        "kind": "number",
+        "impute": "median",
+        "flag": true,
+        "encode": null,
+        "note": "number: median + missing flag (if any are missing)"
+      },
+      "alcalinity_of_ash": {
+        "kind": "number",
+        "impute": "median",
+        "flag": true,
+        "encode": null,
+        "note": "number: median + missing flag (if any are missing)"
+      },
+      "magnesium": {
+        "kind": "number",
+        "impute": "median",
+        "flag": true,
+        "encode": null,
+        "note": "number: median + missing flag (if any are missing)"
+      },
+      "total_phenols": {
+        "kind": "number",
+        "impute": "median",
+        "flag": true,
+        "encode": null,
+        "note": "number: median + missing flag (if any are missing)"
+      },
+      "flavanoids": {
+        "kind": "number",
+        "impute": "median",
+        "flag": true,
+        "encode": null,
+        "note": "number: median + missing flag (if any are missing)"
+      },
+      "nonflavanoid_phenols": {
+        "kind": "number",
+        "impute": "median",
+        "flag": true,
+        "encode": null,
+        "note": "number: median + missing flag (if any are missing)"
+      },
+      "proanthocyanins": {
+        "kind": "number",
+        "impute": "median",
+        "flag": true,
+        "encode": null,
+        "note": "number: median + missing flag (if any are missing)"
+      },
+      "color_intensity": {
+        "kind": "number",
+        "impute": "median",
+        "flag": true,
+        "encode": null,
+        "note": "number: median + missing flag (if any are missing)"
+      },
+      "hue": {
+        "kind": "number",
+        "impute": "median",
+        "flag": true,
+        "encode": null,
+        "note": "number: median + missing flag (if any are missing)"
+      },
+      "od280/od315_of_diluted_wines": {
+        "kind": "number",
+        "impute": "median",
+        "flag": true,
+        "encode": null,
+        "note": "number: median + missing flag (if any are missing)"
+      },
+      "proline": {
+        "kind": "number",
+        "impute": "median",
+        "flag": true,
+        "encode": null,
+        "note": "number: median + missing flag (if any are missing)"
+      }
+    },
+    "excluded": {}
+  }
+}

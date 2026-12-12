@@ -1,0 +1,260 @@
+{
+  "record": {
+    "number": 0,
+    "made_by": "default plan",
+    "diagnosis": "",
+    "changes": [],
+    "best_model": "linear",
+    "score": 0.7377776658410367,
+    "spread": 0.060714187990812775,
+    "fold_scores": [
+      0.7419553187128509,
+      0.6660613397901534,
+      0.7320419693301049,
+      0.7017756255044391,
+      0.8470540758676351
+    ],
+    "gain": null,
+    "needed": null,
+    "kept": true,
+    "outcome": "Round 0 (default plan): best model linear, CV ROC AUC 0.7378 (spread 0.0607).",
+    "seconds": 22.0
+  },
+  "plan": {
+    "drop": [],
+    "impute": [],
+    "encode": [],
+    "new_features": [],
+    "selection": "none",
+    "imbalance": "none",
+    "target_transform": "none",
+    "models": [
+      "linear",
+      "random_forest",
+      "xgboost",
+      "lightgbm",
+      "catboost"
+    ],
+    "rationale": "Default plan: automatic settings for every column, all models."
+  },
+  "models": [
+    {
+      "model": "dummy",
+      "status": "ok",
+      "fold_scores": [
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5
+      ],
+      "train_scores": [
+        0.5,
+        0.5,
+        0.5,
+        0.5,
+        0.5
+      ],
+      "mean": 0.5,
+      "std": 0.0,
+      "train_mean": 0.5,
+      "seconds": 0.25,
+      "error": "",
+      "warnings": []
+    },
+    {
+      "model": "linear",
+      "status": "ok",
+      "fold_scores": [
+        0.7419553187128509,
+        0.6660613397901534,
+        0.7320419693301049,
+        0.7017756255044391,
+        0.8470540758676351
+      ],
+      "train_scores": [
+        0.7580836359967716,
+        0.7830638933549392,
+        0.7654289729209656,
+        0.7711005051208366,
+        0.7341975668114089
+      ],
+      "mean": 0.7377776658410367,
+      "std": 0.060714187990812775,
+      "train_mean": 0.7623749148409844,
+      "seconds": 0.32,
+      "error": "",
+      "warnings": []
+    },
+    {
+      "model": "random_forest",
+      "status": "ok",
+      "fold_scores": [
+        0.6470588235294117,
+        0.6026029055690073,
+        0.7010694108151736,
+        0.6421509281678772,
+        0.7911622276029056
+      ],
+      "train_scores": [
+        1.0,
+        0.9999999999999999,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mean": 0.676808859136875,
+      "std": 0.06520433665006774,
+      "train_mean": 1.0,
+      "seconds": 5.9,
+      "error": "",
+      "warnings": []
+    },
+    {
+      "model": "xgboost",
+      "status": "ok",
+      "fold_scores": [
+        0.6659151465464235,
+        0.6101694915254238,
+        0.7096448748991122,
+        0.6150121065375302,
+        0.7760290556900726
+      ],
+      "train_scores": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mean": 0.6753541350397125,
+      "std": 0.0621137458952217,
+      "train_mean": 1.0,
+      "seconds": 5.15,
+      "error": "",
+      "warnings": []
+    },
+    {
+      "model": "lightgbm",
+      "status": "ok",
+      "fold_scores": [
+        0.6675548268087722,
+        0.5881759483454398,
+        0.6912832929782082,
+        0.6075464083938661,
+        0.7806698950766748
+      ],
+      "train_scores": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "mean": 0.6670460743205922,
+      "std": 0.06820378472972029,
+      "train_mean": 1.0,
+      "seconds": 2.71,
+      "error": "",
+      "warnings": []
+    },
+    {
+      "model": "catboost",
+      "status": "ok",
+      "fold_scores": [
+        0.6964541914326707,
+        0.6343825665859564,
+        0.7336561743341405,
+        0.6745359160613398,
+        0.8200161420500404
+      ],
+      "train_scores": [
+        0.9775272397094431,
+        0.9862895772936158,
+        0.9789596283120862,
+        0.9839855173374182,
+        0.9759592865009937
+      ],
+      "mean": 0.7118089980928296,
+      "std": 0.06293804912877582,
+      "train_mean": 0.9805442498307114,
+      "seconds": 7.62,
+      "error": "",
+      "warnings": []
+    }
+  ],
+  "recipe": {
+    "input_columns": [
+      "gender",
+      "age",
+      "city",
+      "plan",
+      "months_as_customer",
+      "monthly_fee",
+      "support_calls_last_3_months",
+      "late_payments"
+    ],
+    "features": [],
+    "rules": {
+      "gender": {
+        "kind": "category",
+        "impute": "missing_label",
+        "flag": false,
+        "encode": "onehot",
+        "note": "category (2 values): onehot, missing as missing_label"
+      },
+      "age": {
+        "kind": "number",
+        "impute": "median",
+        "flag": true,
+        "encode": null,
+        "note": "number: median + missing flag (if any are missing)"
+      },
+      "city": {
+        "kind": "category",
+        "impute": "missing_label",
+        "flag": false,
+        "encode": "onehot",
+        "note": "category (3 values): onehot, missing as missing_label"
+      },
+      "plan": {
+        "kind": "category",
+        "impute": "missing_label",
+        "flag": false,
+        "encode": "onehot",
+        "note": "category (3 values): onehot, missing as missing_label"
+      },
+      "months_as_customer": {
+        "kind": "number",
+        "impute": "median",
+        "flag": true,
+        "encode": null,
+        "note": "number: median + missing flag (if any are missing)"
+      },
+      "monthly_fee": {
+        "kind": "number",
+        "impute": "median",
+        "flag": true,
+        "encode": null,
+        "note": "number: median + missing flag (if any are missing)"
+      },
+      "support_calls_last_3_months": {
+        "kind": "number",
+        "impute": "median",
+        "flag": true,
+        "encode": null,
+        "note": "number: median + missing flag (if any are missing)"
+      },
+      "late_payments": {
+        "kind": "number",
+        "impute": "median",
+        "flag": true,
+        "encode": null,
+        "note": "number: median + missing flag (if any are missing)"
+      }
+    },
+    "excluded": {
+      "customer_id": "ID column"
+    }
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "method": "SHAP",
+  "rows": 128,
+  "features": [
+    {
+      "feature": "distance_km",
+      "value": 7.765683318813
+    },
+    {
+      "feature": "items",
+      "value": 2.6232877940760835
+    },
+    {
+      "feature": "hour_of_day",
+      "value": 2.031257490784079
+    },
+    {
+      "feature": "kitchen = salad",
+      "value": 1.9825270293444033
+    },
+    {
+      "feature": "kitchen = burger",
+      "value": 1.1904116318400817
+    },
+    {
+      "feature": "weather = rainy",
+      "value": 1.151703672850067
+    },
+    {
+      "feature": "courier_experience_years",
+      "value": 0.9648234473396872
+    },
+    {
+      "feature": "weather = stormy",
+      "value": 0.9593835963793849
+    },
+    {
+      "feature": "weather = sunny",
+      "value": 0.9156609119495063
+    },
+    {
+      "feature": "weekend = yes",
+      "value": 0.629615267865561
+    },
+    {
+      "feature": "kitchen = biryani",
+      "value": 0.5963749938417228
+    },
+    {
+      "feature": "weekend = no",
+      "value": 0.5645133495063621
+    },
+    {
+      "feature": "kitchen = sushi",
+      "value": 0.38673611832968136
+    },
+    {
+      "feature": "kitchen = pizza",
+      "value": 0.11974504512394696
+    },
+    {
+      "feature": "weather = cloudy",
+      "value": 0.0876815176675635
+    }
+  ],
+  "shap_error": "",
+  "note": "Measured on 128 training rows that this copy of the winning model did not learn from (it learned from the other 512 training rows)."
+}

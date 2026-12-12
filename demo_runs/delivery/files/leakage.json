@@ -1,0 +1,14 @@
+{
+  "metric": "R2",
+  "findings": [],
+  "single_column_scores": {
+    "order_id": -0.0176,
+    "distance_km": 0.5144,
+    "items": 0.0278,
+    "kitchen": 0.056,
+    "weather": 0.0159,
+    "hour_of_day": 0.0106,
+    "weekend": -0.0133,
+    "courier_experience_years": -0.0857
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "target": "left_company",
+  "input_columns": [
+    "gender",
+    "age",
+    "city",
+    "plan",
+    "months_as_customer",
+    "monthly_fee",
+    "support_calls_last_3_months",
+    "late_payments"
+  ],
+  "kinds": {
+    "gender": "category",
+    "age": "number",
+    "city": "category",
+    "plan": "category",
+    "months_as_customer": "number",
+    "monthly_fee": "number",
+    "support_calls_last_3_months": "number",
+    "late_payments": "number"
+  }
+}

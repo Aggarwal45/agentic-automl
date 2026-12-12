@@ -111,3 +111,16 @@ def churn_csv(folder: Path, n: int = 300) -> Path:
     path = folder / "churn.csv"
     frame.to_csv(path, index=False)
     return path
+
+
+def offline_client(settings: Settings, *, run_id: str, seed: int, use_cache: bool) -> LLMClient:
+    """No LLM at all (like LLM_PROVIDER=none): built-in rules and the default plan."""
+    return LLMClient([], run_id=run_id, log=CallLog(settings.database_path))
+
+
+def capped_sure_client(settings: Settings, *, run_id: str, seed: int, use_cache: bool) -> LLMClient:
+    """sure_client with the public demo's daily limit of LLM calls (Phase 11)."""
+    from automl_agent.services.demo import with_daily_cap
+
+    client = sure_client(settings, run_id=run_id, seed=seed, use_cache=use_cache)
+    return with_daily_cap(client, settings, run_id)

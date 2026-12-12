@@ -1,0 +1,26 @@
+{
+  "made_from": "out-of-fold predictions of the training rows",
+  "measure": "share of wrong predictions",
+  "rows": 800,
+  "overall": 0.25625,
+  "groups": [
+    {
+      "rule": "months_as_customer <= 20.5 and city = Pune and age > 36.5",
+      "rows": 74,
+      "share": 0.0925,
+      "error": 0.6081081081081081
+    },
+    {
+      "rule": "months_as_customer <= 20.5 and city = Pune and age <= 36.5 (or missing)",
+      "rows": 41,
+      "share": 0.05125,
+      "error": 0.43902439024390244
+    },
+    {
+      "rule": "months_as_customer <= 20.5 and city is not Pune and age <= 48.5",
+      "rows": 56,
+      "share": 0.07,
+      "error": 0.4107142857142857
+    }
+  ]
+}

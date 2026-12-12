@@ -1,0 +1,102 @@
+[
+  {
+    "action": "treat_as_missing",
+    "column": "age",
+    "cells_changed": 50,
+    "cells_converted": 0,
+    "became_missing": 50,
+    "rows_removed": 0,
+    "note": "empty cells and missing-value markers",
+    "warning": ""
+  },
+  {
+    "action": "strip_whitespace",
+    "column": "city",
+    "cells_changed": 162,
+    "cells_converted": 0,
+    "became_missing": 0,
+    "rows_removed": 0,
+    "note": "",
+    "warning": ""
+  },
+  {
+    "action": "map_values",
+    "column": "gender",
+    "cells_changed": 657,
+    "cells_converted": 0,
+    "became_missing": 0,
+    "rows_removed": 0,
+    "note": "",
+    "warning": ""
+  },
+  {
+    "action": "map_values",
+    "column": "city",
+    "cells_changed": 302,
+    "cells_converted": 0,
+    "became_missing": 0,
+    "rows_removed": 0,
+    "note": "",
+    "warning": ""
+  },
+  {
+    "action": "parse_number",
+    "column": "age",
+    "cells_changed": 0,
+    "cells_converted": 950,
+    "became_missing": 0,
+    "rows_removed": 0,
+    "note": "",
+    "warning": ""
+  },
+  {
+    "action": "parse_number",
+    "column": "months_as_customer",
+    "cells_changed": 0,
+    "cells_converted": 1000,
+    "became_missing": 0,
+    "rows_removed": 0,
+    "note": "",
+    "warning": ""
+  },
+  {
+    "action": "parse_number",
+    "column": "monthly_fee",
+    "cells_changed": 0,
+    "cells_converted": 1000,
+    "became_missing": 0,
+    "rows_removed": 0,
+    "note": "",
+    "warning": ""
+  },
+  {
+    "action": "parse_number",
+    "column": "support_calls_last_3_months",
+    "cells_changed": 0,
+    "cells_converted": 1000,
+    "became_missing": 0,
+    "rows_removed": 0,
+    "note": "",
+    "warning": ""
+  },
+  {
+    "action": "parse_number",
+    "column": "late_payments",
+    "cells_changed": 0,
+    "cells_converted": 1000,
+    "became_missing": 0,
+    "rows_removed": 0,
+    "note": "",
+    "warning": ""
+  },
+  {
+    "action": "set_missing_outside_range",
+    "column": "age",
+    "cells_changed": 0,
+    "cells_converted": 0,
+    "became_missing": 0,
+    "rows_removed": 0,
+    "note": "a person's age must be between 0 and 120",
+    "warning": ""
+  }
+]

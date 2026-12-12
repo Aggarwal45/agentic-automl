@@ -1,0 +1,71 @@
+{
+  "config": {
+    "target": "cultivar",
+    "problem_type": "multiclass",
+    "split": "stratified",
+    "split_column": null,
+    "seed": 42
+  },
+  "seed": 42,
+  "rows_total": 178,
+  "rows_train": 142,
+  "rows_test": 36,
+  "test_share": 0.2022,
+  "test_rows": [
+    7,
+    10,
+    14,
+    18,
+    20,
+    22,
+    28,
+    38,
+    42,
+    48,
+    51,
+    58,
+    60,
+    62,
+    64,
+    66,
+    93,
+    94,
+    98,
+    100,
+    102,
+    105,
+    108,
+    112,
+    121,
+    129,
+    130,
+    132,
+    134,
+    143,
+    155,
+    164,
+    166,
+    173,
+    176,
+    177
+  ],
+  "fold_kind": "StratifiedKFold",
+  "n_folds": 5,
+  "not_features": [],
+  "class_shares": {
+    "train": {
+      "cultivar 2": 0.4014,
+      "cultivar 1": 0.331,
+      "cultivar 3": 0.2676
+    },
+    "test": {
+      "cultivar 2": 0.3889,
+      "cultivar 1": 0.3333,
+      "cultivar 3": 0.2778
+    }
+  },
+  "groups": {},
+  "time_range": {},
+  "test_sha256": "686ba0e2517cfe052e02268c34c69868d590c4b99bc2ca7b4a65b82bf7b89528",
+  "warnings": []
+}

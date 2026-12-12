@@ -1,9 +1,11 @@
-# Streamlit settings (Phase 10). `uv run automl app` passes the same values.
+# Streamlit settings (Phases 10 and 11). Also read by Streamlit Community Cloud.
 
 [server]
-# This computer only: the app has no login.
-address = "127.0.0.1"
-port = 8501
+# No address or port here: Community Cloud chooses its own and may fail its health check
+# otherwise. `uv run automl app` always passes --server.address 127.0.0.1 (this computer
+# only, the app has no login) and its own --server.maxUploadSize from MAX_UPLOAD_MB.
+# The public demo accepts files up to 10 MB.
+maxUploadSize = 10
 
 [client]
 # Hide Streamlit's own toolbar and Deploy button: users only need the app.

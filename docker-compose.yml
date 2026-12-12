@@ -1,0 +1,66 @@
+# Agentic AutoML on your own computer (Phase 11): api, worker and ui from ONE image.
+#   Start:  docker compose up --build        Open: http://127.0.0.1:8501
+#   Stop:   docker compose down              (add -v to delete runs and the database)
+# API keys come from .env when the containers start. They are never copied into the image.
+# Inside the container network the services listen on all addresses, but only the ui is
+# published, and only on 127.0.0.1 of this computer: the app and the API have no login.
+
+x-app: &app
+  build: .
+  image: agentic-automl:local
+  env_file:
+    - path: .env
+      required: false  # without .env: no LLM, the built-in default plan is used
+  environment: &paths
+    DATABASE_PATH: /app/artifacts/automl.db
+    ARTIFACTS_DIR: /app/artifacts
+  volumes:
+    - automl-data:/app/artifacts  # one volume, shared by all three
+  restart: unless-stopped
+
+services:
+  api:
+    <<: *app
+    # No "ports": the API is reachable only by the other containers.
+    command: ["uvicorn", "automl_agent.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  worker:
+    <<: *app
+    command: ["automl", "worker"]
+    depends_on:
+      api:
+        condition: service_healthy
+
+  ui:
+    <<: *app
+    command:
+      - streamlit
+      - run
+      - app/streamlit_app.py
+      - --server.address=0.0.0.0
+      - --server.port=8501
+      - --server.maxUploadSize=200
+      - --browser.gatherUsageStats=false
+      - --client.toolbarMode=minimal
+    environment:
+      <<: *paths
+      APP_MODE: local
+      API_URL: http://api:8000
+    ports:
+      - "127.0.0.1:8501:8501"  # this computer only
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  automl-data:

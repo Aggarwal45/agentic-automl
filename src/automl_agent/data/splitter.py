@@ -37,6 +37,9 @@ TEST_FILE = f"{LOCKED_DIR}/test.parquet"  # only ml/evaluator.py may open it
 TRAIN_FILE = "train.parquet"
 FOLDS_FILE = "folds.json"
 SPLIT_FILE = "split.json"
+# The files with rows of the data. The public demo (Phase 11) deletes them when a run has
+# ended, without having to know where the test set is.
+ROW_FILES = (TRAIN_FILE, TEST_FILE)
 
 
 class SplitError(ValueError):

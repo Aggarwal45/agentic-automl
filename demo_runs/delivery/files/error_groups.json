@@ -1,0 +1,26 @@
+{
+  "made_from": "out-of-fold predictions of the training rows",
+  "measure": "average error",
+  "rows": 640,
+  "overall": 3.6944713259692215,
+  "groups": [
+    {
+      "rule": "distance_km > 9.85",
+      "rows": 43,
+      "share": 0.0671875,
+      "error": 5.05077261769247
+    },
+    {
+      "rule": "distance_km <= 9.85 and hour_of_day > 21.5 and weather = sunny",
+      "rows": 40,
+      "share": 0.0625,
+      "error": 5.0008022843313125
+    },
+    {
+      "rule": "distance_km <= 9.85 and hour_of_day <= 21.5 and items <= 2.5",
+      "rows": 109,
+      "share": 0.1703125,
+      "error": 3.9850244912717887
+    }
+  ]
+}

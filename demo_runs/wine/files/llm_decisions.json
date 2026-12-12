@@ -1,0 +1,23 @@
+{
+  "goal": "Predict the cultivar of each wine from its chemical analysis.",
+  "decisions": [
+    {
+      "step": "understand_task",
+      "source": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt_version": "3.1",
+      "attempts": 1,
+      "from_cache": false,
+      "problems": []
+    },
+    {
+      "step": "plan_cleaning",
+      "source": "groq",
+      "model": "openai/gpt-oss-120b",
+      "prompt_version": "1.1",
+      "attempts": 1,
+      "from_cache": false,
+      "problems": []
+    }
+  ]
+}

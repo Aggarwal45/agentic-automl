@@ -1,0 +1,146 @@
+{
+  "made_from": "training data only",
+  "rows": 800,
+  "target": {
+    "share of no": 0.7388,
+    "share of yes": 0.2612
+  },
+  "class_balance": {
+    "counts": {
+      "no": 591,
+      "yes": 209
+    },
+    "smallest_class": "yes",
+    "smallest_share": 0.2612
+  },
+  "missing_pct": {
+    "customer_id": 0.0,
+    "gender": 0.0,
+    "age": 5.5,
+    "city": 0.0,
+    "plan": 0.0,
+    "months_as_customer": 0.0,
+    "monthly_fee": 0.0,
+    "support_calls_last_3_months": 0.0,
+    "late_payments": 0.0
+  },
+  "outliers": {
+    "age": 0,
+    "months_as_customer": 0,
+    "monthly_fee": 8,
+    "support_calls_last_3_months": 45,
+    "late_payments": 17
+  },
+  "number_ranges": {
+    "age": [
+      18.0,
+      79.0
+    ],
+    "months_as_customer": [
+      1.0,
+      71.0
+    ],
+    "monthly_fee": [
+      180.0,
+      1384.0
+    ],
+    "support_calls_last_3_months": [
+      0.0,
+      6.0
+    ],
+    "late_payments": [
+      0.0,
+      4.0
+    ]
+  },
+  "target_correlations": [
+    {
+      "column": "months_as_customer",
+      "value": -0.3209
+    },
+    {
+      "column": "support_calls_last_3_months",
+      "value": 0.1499
+    },
+    {
+      "column": "late_payments",
+      "value": 0.1051
+    },
+    {
+      "column": "monthly_fee",
+      "value": 0.0584
+    },
+    {
+      "column": "age",
+      "value": -0.0264
+    }
+  ],
+  "feature_pairs": [
+    {
+      "a": "age",
+      "b": "months_as_customer",
+      "value": 0.0667
+    },
+    {
+      "a": "months_as_customer",
+      "b": "support_calls_last_3_months",
+      "value": 0.0493
+    },
+    {
+      "a": "age",
+      "b": "late_payments",
+      "value": -0.0477
+    },
+    {
+      "a": "months_as_customer",
+      "b": "monthly_fee",
+      "value": 0.0341
+    },
+    {
+      "a": "age",
+      "b": "monthly_fee",
+      "value": -0.0283
+    },
+    {
+      "a": "monthly_fee",
+      "b": "support_calls_last_3_months",
+      "value": 0.0225
+    },
+    {
+      "a": "months_as_customer",
+      "b": "late_payments",
+      "value": 0.0217
+    },
+    {
+      "a": "age",
+      "b": "support_calls_last_3_months",
+      "value": -0.0154
+    },
+    {
+      "a": "support_calls_last_3_months",
+      "b": "late_payments",
+      "value": -0.0089
+    },
+    {
+      "a": "monthly_fee",
+      "b": "late_payments",
+      "value": -0.0011
+    }
+  ],
+  "plots": {
+    "target.png": "distribution of the target 'left_company'",
+    "missing.png": "missing values per column",
+    "correlations.png": "strongest correlations with the target",
+    "column_01.png": "months_as_customer",
+    "column_02.png": "support_calls_last_3_months",
+    "column_03.png": "late_payments",
+    "column_04.png": "city",
+    "column_05.png": "age",
+    "column_06.png": "customer_id",
+    "column_07.png": "monthly_fee",
+    "column_08.png": "plan",
+    "column_09.png": "gender"
+  },
+  "plot_rows": 800,
+  "warnings": []
+}

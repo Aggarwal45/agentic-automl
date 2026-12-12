@@ -1,0 +1,9 @@
+{
+  "problem_type": "binary",
+  "classes": [
+    "no",
+    "yes"
+  ],
+  "positive_label": "yes",
+  "positive_chosen_by": "user"
+}

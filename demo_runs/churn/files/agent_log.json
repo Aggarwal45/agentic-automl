@@ -1,0 +1,31 @@
+{
+  "metric": "roc_auc",
+  "metric_name": "ROC AUC",
+  "max_llm_rounds": 3,
+  "rounds": [
+    {
+      "number": 0,
+      "made_by": "default plan",
+      "diagnosis": "",
+      "changes": [],
+      "best_model": "linear",
+      "score": 0.7377776658410367,
+      "spread": 0.060714187990812775,
+      "fold_scores": [
+        0.7419553187128509,
+        0.6660613397901534,
+        0.7320419693301049,
+        0.7017756255044391,
+        0.8470540758676351
+      ],
+      "gain": null,
+      "needed": null,
+      "kept": true,
+      "outcome": "Round 0 (default plan): best model linear, CV ROC AUC 0.7378 (spread 0.0607).",
+      "seconds": 22.0
+    }
+  ],
+  "best_round": 0,
+  "stop_code": "review_stop",
+  "stop_reason": "The LLM said stop: Linear model has the highest CV ROC AUC (0.7378) with a small gap (0.0246), while all tree models show huge train‑CV gaps (>0.26) indicating severe over‑fitting. The SHAP importance shows only a few strong predictors (months_as_customer, support_calls_last_3_months, late_payments). Adding more complexity is unlikely to beat the linear model’s stable performance, and no clear weak feature is evident to drop. Therefore the current plan is already optimal."
+}

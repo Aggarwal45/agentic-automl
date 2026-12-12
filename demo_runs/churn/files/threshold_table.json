@@ -1,0 +1,52 @@
+[
+  {
+    "threshold": 0.2,
+    "rows": 800,
+    "real_positives": 209,
+    "found": 169,
+    "found_share": 0.8086124401913876,
+    "answered": 438,
+    "right_share": 0.3858447488584475,
+    "marked_share": 0.5475
+  },
+  {
+    "threshold": 0.3,
+    "rows": 800,
+    "real_positives": 209,
+    "found": 127,
+    "found_share": 0.6076555023923444,
+    "answered": 290,
+    "right_share": 0.4379310344827586,
+    "marked_share": 0.3625
+  },
+  {
+    "threshold": 0.4,
+    "rows": 800,
+    "real_positives": 209,
+    "found": 89,
+    "found_share": 0.4258373205741627,
+    "answered": 185,
+    "right_share": 0.4810810810810811,
+    "marked_share": 0.23125
+  },
+  {
+    "threshold": 0.5,
+    "rows": 800,
+    "real_positives": 209,
+    "found": 49,
+    "found_share": 0.23444976076555024,
+    "answered": 94,
+    "right_share": 0.5212765957446809,
+    "marked_share": 0.1175
+  },
+  {
+    "threshold": 0.6,
+    "rows": 800,
+    "real_positives": 209,
+    "found": 22,
+    "found_share": 0.10526315789473684,
+    "answered": 37,
+    "right_share": 0.5945945945945946,
+    "marked_share": 0.04625
+  }
+]

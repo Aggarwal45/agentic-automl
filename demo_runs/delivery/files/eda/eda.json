@@ -1,0 +1,112 @@
+{
+  "made_from": "training data only",
+  "rows": 640,
+  "target": {
+    "min": 8.0,
+    "q1": 29.75,
+    "median": 36.0,
+    "mean": 38.0546875,
+    "q3": 45.25,
+    "max": 84.0,
+    "skew": 0.68
+  },
+  "class_balance": null,
+  "missing_pct": {
+    "order_id": 0.0,
+    "distance_km": 0.0,
+    "items": 0.0,
+    "kitchen": 0.0,
+    "weather": 0.0,
+    "hour_of_day": 0.0,
+    "weekend": 0.0,
+    "courier_experience_years": 0.0
+  },
+  "outliers": {
+    "distance_km": 22,
+    "items": 0,
+    "hour_of_day": 0,
+    "courier_experience_years": 0
+  },
+  "number_ranges": {
+    "distance_km": [
+      0.1,
+      18.2
+    ],
+    "items": [
+      1.0,
+      8.0
+    ],
+    "hour_of_day": [
+      10.0,
+      23.0
+    ],
+    "courier_experience_years": [
+      0.0,
+      6.0
+    ]
+  },
+  "target_correlations": [
+    {
+      "column": "distance_km",
+      "value": 0.7078
+    },
+    {
+      "column": "items",
+      "value": 0.2344
+    },
+    {
+      "column": "courier_experience_years",
+      "value": -0.1572
+    },
+    {
+      "column": "hour_of_day",
+      "value": -0.023
+    }
+  ],
+  "feature_pairs": [
+    {
+      "a": "distance_km",
+      "b": "items",
+      "value": 0.0689
+    },
+    {
+      "a": "hour_of_day",
+      "b": "courier_experience_years",
+      "value": -0.0242
+    },
+    {
+      "a": "distance_km",
+      "b": "hour_of_day",
+      "value": 0.0152
+    },
+    {
+      "a": "items",
+      "b": "hour_of_day",
+      "value": 0.0124
+    },
+    {
+      "a": "items",
+      "b": "courier_experience_years",
+      "value": -0.0101
+    },
+    {
+      "a": "distance_km",
+      "b": "courier_experience_years",
+      "value": -0.0091
+    }
+  ],
+  "plots": {
+    "target.png": "distribution of the target 'delivery_minutes'",
+    "correlations.png": "strongest correlations with the target",
+    "column_01.png": "distance_km",
+    "column_02.png": "kitchen",
+    "column_03.png": "items",
+    "column_04.png": "weather",
+    "column_05.png": "hour_of_day",
+    "column_06.png": "weekend",
+    "column_07.png": "order_id",
+    "column_08.png": "courier_experience_years"
+  },
+  "plot_rows": 640,
+  "warnings": []
+}

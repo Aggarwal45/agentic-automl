@@ -1,0 +1,50 @@
+{
+  "metric": "roc_auc",
+  "metric_name": "ROC AUC",
+  "rows": 200,
+  "score": 0.77247920997921,
+  "shown": 0.77247920997921,
+  "interval": [
+    0.6934682192320145,
+    0.8425412525245863
+  ],
+  "bootstrap_samples": 1000,
+  "bootstrap_skipped": 0,
+  "extra": {
+    "accuracy": 0.785,
+    "f1": 0.39436619718309857
+  },
+  "dummy_shown": 0.5,
+  "confusion": [
+    [
+      143,
+      5
+    ],
+    [
+      38,
+      14
+    ]
+  ],
+  "classes": [
+    "no",
+    "yes"
+  ],
+  "per_class": [
+    {
+      "class": "no",
+      "rows": 148,
+      "predicted": 181,
+      "precision": 0.7900552486187845,
+      "recall": 0.9662162162162162,
+      "f1": 0.8693009118541033
+    },
+    {
+      "class": "yes",
+      "rows": 52,
+      "predicted": 19,
+      "precision": 0.7368421052631579,
+      "recall": 0.2692307692307692,
+      "f1": 0.39436619718309857
+    }
+  ]
+}

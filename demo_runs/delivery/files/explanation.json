@@ -1,0 +1,7 @@
+{
+  "text": "The default plan (round\u202f0) was kept because its catboost model achieved a CV RMSE of 4.8448 with a spread of 0.4036, better than round\u202f1's 5.2375 (spread 0.5039). Round\u202f1 did not meet the required gain of 0.0701, showing a mean gain of -0.3927, so it was discarded. After tuning, the winning catboost model improved to a CV RMSE of 4.6652 (spread 0.3122). On the 160 test rows this model scored a test RMSE of 5.0298, with a 95% range from 4.4813 to 5.6069. A simple guess would have scored 14.4791 on the same test set.",
+  "source": "llm",
+  "provider": "groq",
+  "model": "openai/gpt-oss-120b",
+  "problems": []
+}

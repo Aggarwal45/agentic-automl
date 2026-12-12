@@ -1,0 +1,32 @@
+{
+  "title": "Customer churn: made-up demo data (yes/no question)",
+  "credit": null,
+  "sample": "churn",
+  "run": {
+    "id": "495927af8ffd1b15f23906d885dcb98b",
+    "created_at": "2026-12-12T14:13:05+00:00",
+    "updated_at": "2026-12-12T14:15:05+00:00",
+    "status": "done",
+    "next_stage": "profiling",
+    "query": "Predict left_company for each customer, to find who will leave.",
+    "file_name": "made_up_customer_churn.csv",
+    "upload_path": null,
+    "run_dir": null,
+    "seed": 42,
+    "auto_confirm": 1,
+    "time_limit_seconds": 180.0,
+    "worked_seconds": 121.0,
+    "task_json": "{\"supported\":true,\"problem_type\":\"binary\",\"target\":\"left_company\",\"positive_label\":\"yes\",\"metric\":\"roc_auc\",\"metric_quote\":null,\"split\":\"stratified\",\"split_column\":null,\"confidence\":0.99,\"reason\":\"The goal is to predict the left_company column, a binary classification task.\",\"alternatives\":[]}",
+    "question_json": null,
+    "answer_json": "{}",
+    "state_json": "{\"decisions\": [{\"step\": \"understand_task\", \"source\": \"groq\", \"model\": \"openai/gpt-oss-120b\", \"prompt_version\": \"3.1\", \"attempts\": 1, \"from_cache\": false, \"problems\": []}, {\"step\": \"plan_cleaning\", \"source\": \"groq\", \"model\": \"openai/gpt-oss-120b\", \"prompt_version\": \"1.1\", \"attempts\": 1, \"from_cache\": false, \"problems\": []}], \"llm_calls\": 4, \"llm_tokens\": 7441, \"cleaning_target\": \"left_company\", \"cleaning_plan\": {\"strip_whitespace\": true, \"missing_values\": [], \"steps\": [{\"action\": \"map_values\", \"column\": \"gender\", \"mapping\": [{\"source\": \"f\", \"target\": \"female\"}, {\"source\": \"female\", \"target\": \"female\"}, {\"source\": \"m\", \"target\": \"male\"}, {\"source\": \"male\", \"target\": \"male\"}], \"ignore_case\": true, \"reason\": \"merge spellings of the same label\"}, {\"action\": \"map_values\", \"column\": \"city\", \"mapping\": [{\"source\": \"chennai\", \"target\": \"Chennai\"}, {\"source\": \"delhi\", \"target\": \"Delhi\"}, {\"source\": \"pune\", \"target\": \"Pune\"}], \"ignore_case\": true, \"reason\": \"merge spellings of the same label\"}, {\"action\": \"parse_number\", \"column\": \"age\", \"number_format\": {\"decimal\": \".\", \"thousands\": \"\", \"currency\": null, \"percent\": false}, \"reason\": \"numbers are stored as text\"}, {\"action\": \"parse_number\", \"column\": \"months_as_customer\", \"number_format\": {\"decimal\": \".\", \"thousands\": \"\", \"currency\": null, \"percent\": false}, \"reason\": \"numbers are stored as text\"}, {\"action\": \"parse_number\", \"column\": \"monthly_fee\", \"number_format\": {\"decimal\": \".\", \"thousands\": \",\", \"currency\": \"\\u20b9\", \"percent\": false}, \"reason\": \"numbers are stored as text\"}, {\"action\": \"parse_number\", \"column\": \"support_calls_last_3_months\", \"number_format\": {\"decimal\": \".\", \"thousands\": \"\", \"currency\": null, \"percent\": false}, \"reason\": \"numbers are stored as text\"}, {\"action\": \"parse_number\", \"column\": \"late_payments\", \"number_format\": {\"decimal\": \".\", \"thousands\": \"\", \"currency\": null, \"percent\": false}, \"reason\": \"numbers are stored as text\"}, {\"action\": \"set_missing_outside_range\", \"column\": \"age\", \"minimum\": 0.0, \"maximum\": 120.0, \"reason\": \"a person's age must be between 0 and 120\"}]}}",
+    "best_model": "linear",
+    "metric": "roc_auc",
+    "cv_score": 0.7378180209661376,
+    "test_score": 0.77247920997921,
+    "error": null,
+    "cancel_requested": 0,
+    "worker_id": null,
+    "heartbeat_at": null
+  }
+}

@@ -1,0 +1,149 @@
+{
+  "strip_whitespace": true,
+  "missing_values": [],
+  "steps": [
+    {
+      "action": "parse_number",
+      "column": "alcohol",
+      "number_format": {
+        "decimal": ".",
+        "thousands": "",
+        "currency": null,
+        "percent": false
+      },
+      "reason": "numbers are stored as text"
+    },
+    {
+      "action": "parse_number",
+      "column": "malic_acid",
+      "number_format": {
+        "decimal": ".",
+        "thousands": "",
+        "currency": null,
+        "percent": false
+      },
+      "reason": "numbers are stored as text"
+    },
+    {
+      "action": "parse_number",
+      "column": "ash",
+      "number_format": {
+        "decimal": ".",
+        "thousands": "",
+        "currency": null,
+        "percent": false
+      },
+      "reason": "numbers are stored as text"
+    },
+    {
+      "action": "parse_number",
+      "column": "alcalinity_of_ash",
+      "number_format": {
+        "decimal": ".",
+        "thousands": "",
+        "currency": null,
+        "percent": false
+      },
+      "reason": "numbers are stored as text"
+    },
+    {
+      "action": "parse_number",
+      "column": "magnesium",
+      "number_format": {
+        "decimal": ".",
+        "thousands": "",
+        "currency": null,
+        "percent": false
+      },
+      "reason": "numbers are stored as text"
+    },
+    {
+      "action": "parse_number",
+      "column": "total_phenols",
+      "number_format": {
+        "decimal": ".",
+        "thousands": "",
+        "currency": null,
+        "percent": false
+      },
+      "reason": "numbers are stored as text"
+    },
+    {
+      "action": "parse_number",
+      "column": "flavanoids",
+      "number_format": {
+        "decimal": ".",
+        "thousands": "",
+        "currency": null,
+        "percent": false
+      },
+      "reason": "numbers are stored as text"
+    },
+    {
+      "action": "parse_number",
+      "column": "nonflavanoid_phenols",
+      "number_format": {
+        "decimal": ".",
+        "thousands": "",
+        "currency": null,
+        "percent": false
+      },
+      "reason": "numbers are stored as text"
+    },
+    {
+      "action": "parse_number",
+      "column": "proanthocyanins",
+      "number_format": {
+        "decimal": ".",
+        "thousands": "",
+        "currency": null,
+        "percent": false
+      },
+      "reason": "numbers are stored as text"
+    },
+    {
+      "action": "parse_number",
+      "column": "color_intensity",
+      "number_format": {
+        "decimal": ".",
+        "thousands": "",
+        "currency": null,
+        "percent": false
+      },
+      "reason": "numbers are stored as text"
+    },
+    {
+      "action": "parse_number",
+      "column": "hue",
+      "number_format": {
+        "decimal": ".",
+        "thousands": "",
+        "currency": null,
+        "percent": false
+      },
+      "reason": "numbers are stored as text"
+    },
+    {
+      "action": "parse_number",
+      "column": "od280/od315_of_diluted_wines",
+      "number_format": {
+        "decimal": ".",
+        "thousands": "",
+        "currency": null,
+        "percent": false
+      },
+      "reason": "numbers are stored as text"
+    },
+    {
+      "action": "parse_number",
+      "column": "proline",
+      "number_format": {
+        "decimal": ".",
+        "thousands": "",
+        "currency": null,
+        "percent": false
+      },
+      "reason": "numbers are stored as text"
+    }
+  ]
+}

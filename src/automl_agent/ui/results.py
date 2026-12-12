@@ -32,6 +32,8 @@ def show(client, run: dict) -> None:
     show_text(run["shown_name"])
     st.caption("Your goal:")
     show_text(run["query"])
+    if client.info()["mode"] == "demo":
+        st.warning(texts.DEMO_STORAGE)
     results_tab, predict_tab = st.tabs(["Results", "Predict new data"])
     with results_tab:
         _results(client, run, found)

@@ -1,0 +1,18 @@
+[
+  {
+    "id": 3,
+    "run_id": "9b0bbe2561794035e006bba4e21dbabc",
+    "round_number": 0,
+    "plan_json": "{\"drop\":[],\"impute\":[],\"encode\":[],\"new_features\":[],\"selection\":\"none\",\"imbalance\":\"none\",\"target_transform\":\"none\",\"models\":[\"linear\",\"random_forest\",\"xgboost\",\"lightgbm\",\"catboost\"],\"rationale\":\"Default plan: automatic settings for every column, all models.\"}",
+    "fold_scores_json": "[-4.698230717251941, -4.565660604524599, -5.1434386982419005, -4.352518354032828, -5.4640980079421775]",
+    "accepted": 1
+  },
+  {
+    "id": 4,
+    "run_id": "9b0bbe2561794035e006bba4e21dbabc",
+    "round_number": 1,
+    "plan_json": "{\"drop\":[],\"impute\":[],\"encode\":[{\"column\":\"kitchen\",\"method\":\"target\"},{\"column\":\"weather\",\"method\":\"target\"}],\"new_features\":[],\"selection\":\"none\",\"imbalance\":\"none\",\"target_transform\":\"log1p\",\"models\":[\"linear\",\"random_forest\",\"xgboost\",\"lightgbm\",\"catboost\"],\"rationale\":\"Catboost is best (CV RMSE 4.8448) but shows a huge train\u2011CV gap (3.3546), indicating over\u2011fitting. The target is moderately skewed (0.68) and errors are larger for high\u2011value rows, suggesting a log\u2011transform could help. One\u2011hot encoding of categorical columns may contribute to the gap; target encoding can reduce dimensionality and noise for rare categories.\"}",
+    "fold_scores_json": "[-4.872922524808643, -4.861790366555827, -5.6602396862949815, -4.7771799191138635, -6.015123126234941]",
+    "accepted": 0
+  }
+]

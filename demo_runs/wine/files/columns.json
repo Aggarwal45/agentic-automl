@@ -1,0 +1,33 @@
+{
+  "target": "cultivar",
+  "input_columns": [
+    "alcohol",
+    "malic_acid",
+    "ash",
+    "alcalinity_of_ash",
+    "magnesium",
+    "total_phenols",
+    "flavanoids",
+    "nonflavanoid_phenols",
+    "proanthocyanins",
+    "color_intensity",
+    "hue",
+    "od280/od315_of_diluted_wines",
+    "proline"
+  ],
+  "kinds": {
+    "alcohol": "number",
+    "malic_acid": "number",
+    "ash": "number",
+    "alcalinity_of_ash": "number",
+    "magnesium": "number",
+    "total_phenols": "number",
+    "flavanoids": "number",
+    "nonflavanoid_phenols": "number",
+    "proanthocyanins": "number",
+    "color_intensity": "number",
+    "hue": "number",
+    "od280/od315_of_diluted_wines": "number",
+    "proline": "number"
+  }
+}

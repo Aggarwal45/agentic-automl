@@ -1,0 +1,64 @@
+{
+  "method": "SHAP",
+  "rows": 160,
+  "features": [
+    {
+      "feature": "months_as_customer",
+      "value": 0.6765779230343894
+    },
+    {
+      "feature": "support_calls_last_3_months",
+      "value": 0.3159611025107289
+    },
+    {
+      "feature": "late_payments",
+      "value": 0.2431734425061091
+    },
+    {
+      "feature": "monthly_fee",
+      "value": 0.18485965129736012
+    },
+    {
+      "feature": "city = Chennai",
+      "value": 0.11681245102633357
+    },
+    {
+      "feature": "plan = Basic",
+      "value": 0.08052498521950606
+    },
+    {
+      "feature": "plan = Premium",
+      "value": 0.07662205742468792
+    },
+    {
+      "feature": "city = Delhi",
+      "value": 0.07471178239505166
+    },
+    {
+      "feature": "city = Pune",
+      "value": 0.061648404730196504
+    },
+    {
+      "feature": "age",
+      "value": 0.05978731265833779
+    },
+    {
+      "feature": "gender = male",
+      "value": 0.05948663099792874
+    },
+    {
+      "feature": "gender = female",
+      "value": 0.05948663099792813
+    },
+    {
+      "feature": "age (was missing)",
+      "value": 0.020479470752999503
+    },
+    {
+      "feature": "plan = Standard",
+      "value": 0.007855247397123297
+    }
+  ],
+  "shap_error": "",
+  "note": "Measured on 160 training rows that this copy of the winning model did not learn from (it learned from the other 640 training rows)."
+}

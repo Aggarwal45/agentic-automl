@@ -20,6 +20,8 @@ def show(client) -> None:
         "It cleans the data, trains and compares several methods, tests the best one "
         "honestly and explains the result."
     )
+    if info["mode"] == "demo":
+        _demo(client, info)
     privacy = texts.PRIVACY_NONE if info["provider"] == "none" else texts.PRIVACY_LLM
     st.info(privacy.format(provider=info["provider"]))
 
@@ -61,6 +63,23 @@ def show(client) -> None:
     )
     if st.button("Start", type="primary"):
         _start(client, upload, sample, goal, minutes)
+
+
+def _demo(client, info: dict) -> None:
+    """Public demo: the finished examples first (they open at once), then the limits."""
+    examples = client.examples()
+    if examples:
+        st.markdown(texts.DEMO_EXAMPLES)
+        for column, example in zip(st.columns(len(examples)), examples, strict=True):
+            with column:
+                if st.button(example["title"], key=f"example_{example['id']}", width="stretch"):
+                    open_run(example["id"])
+                st.caption(f"Goal: {example['goal']}")
+                if example.get("credit"):
+                    st.caption(example["credit"])
+        st.divider()
+    st.warning(texts.DEMO_STORAGE)
+    st.caption(texts.DEMO_LIMITS.format(**info))
 
 
 def _start(client, upload, sample, goal: str, minutes: int) -> None:

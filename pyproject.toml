@@ -16,6 +16,7 @@ dependencies = [
     "openai",
     "optuna",
     "pandas",
+    "psutil>=7.2.2",
     "pyarrow",
     "pydantic",
     "pydantic-settings",

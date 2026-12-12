@@ -1,5 +1,7 @@
 # Agentic AutoML
 
+[![checks](https://github.com/Aggarwal45/agentic-automl/actions/workflows/ci.yml/badge.svg)](https://github.com/Aggarwal45/agentic-automl/actions/workflows/ci.yml)
+
 Upload a CSV, describe your goal in plain English, and an LLM agent builds, tests and explains a
 machine learning model for you. Everything runs on free tools.
 
@@ -275,7 +277,7 @@ uv run automl app       # the app: http://127.0.0.1:8501
 ```
 
 `APP_MODE=local` (default): the app calls the API at `API_URL`. `APP_MODE=demo`: the app
-calls `services/runs.py` directly, so the API is not needed (the worker still is). The screens
+calls `services/runs.py` directly and starts its own single worker (see Public demo below). The screens
 use one small client (`ui/client.py`) and never know which mode is used.
 
 Screens:
@@ -292,8 +294,9 @@ Screens:
 
 - The run is kept in the page address (`?run=<id>`), so reloading the page does not lose it.
 - Text from your data or from the AI is always shown as plain text, never as Markdown or HTML.
-- The app listens on 127.0.0.1 only and does not send Streamlit's usage statistics
-  (`.streamlit/config.toml`).
+- `uv run automl app` listens on 127.0.0.1 only and does not send Streamlit's usage
+  statistics. (`.streamlit/config.toml` sets no address, so Streamlit Community Cloud can
+  choose its own; always start the app with `uv run automl app` on your computer.)
 
 Sample datasets (made when chosen, not stored in Git):
 
@@ -303,3 +306,94 @@ Sample datasets (made when chosen, not stored in Git):
   Repository. https://doi.org/10.24432/C5PC7J. Licence CC BY 4.0. Loaded from the copy in
   scikit-learn; the class column was renamed. One of several answers.
 - **Delivery time**: made-up demo data. A number.
+
+## Public demo (Phase 11)
+
+The public demo runs on Streamlit Community Cloud with `APP_MODE=demo`. There is no API:
+Streamlit starts exactly **one** worker for all visitors (a thread; each run still works in
+its own child process, so the time limit really stops it) and calls `services/runs.py`
+directly (`services/demo.py`).
+
+Limits that keep the free app alive:
+
+| Limit | Value |
+|---|---|
+| File size | 10 MB |
+| Rows | 20,000 |
+| Time per run | 3 minutes |
+| Runs at the same time | 1 (others are asked to try again in a few minutes) |
+| Runs a day, all visitors | 20 |
+| LLM calls a day, all visitors | 300 (then the built-in default plan is used, and the run says so) |
+
+Privacy and storage:
+
+- Visitors are told that files can disappear when the app restarts and that they should
+  download their report, model and predictions.
+- The uploaded file is deleted when a run ends. Then its data rows (train, test and
+  out-of-fold files) are deleted too; only what the results, report, model ZIP and Predict
+  need is kept.
+- Visitor runs older than 24 hours are deleted. A run that waits more than 30 minutes for
+  the visitor's answer is cancelled.
+- The finished examples are never deleted.
+- To try demo mode on your own computer, point `DATABASE_PATH` and `ARTIFACTS_DIR` to a
+  separate, empty folder first: demo mode deletes finished runs older than 24 hours there.
+
+### Finished examples (`demo_runs/`)
+
+Three finished runs that open at once, without any LLM call, made only from the shareable
+samples: the made-up churn and delivery data and Wine (CC BY 4.0). Kaggle data never goes into
+Git: `make-demo-runs` refuses any other file, and `tests/test_demo_runs_in_git.py` checks
+every example (sample name, no data rows, no local paths, model hash).
+
+```bash
+uv run automl make-demo-runs    # uses the LLM in .env, about 20 calls
+```
+
+It runs each sample with the demo limits in its own folder (`artifacts/demo_build/`),
+prints the minutes and the peak memory (this process and its child processes), and exports
+to `demo_runs/` only if every run finished in 3 minutes and below 2 GB.
+
+### Deploy on Streamlit Community Cloud
+
+Files the cloud reads: `uv.lock` (packages), `packages.txt` (`libgomp1` for LightGBM),
+`.streamlit/config.toml` and the entry file `app/streamlit_app.py`. Choose **Python 3.12** in
+"Advanced settings" (it cannot be changed after deployment). Paste the secrets below into
+"Advanced settings" > "Secrets" (later: App settings > Secrets). Keys live only there, never
+in the repository. Use separate keys for the demo, so you can delete them without stopping
+your own work.
+
+```toml
+APP_MODE = "demo"
+LLM_PROVIDER = "gemini"
+LLM_FALLBACK = "groq"
+GEMINI_API_KEY = ""
+GEMINI_MODEL = "gemini-3.8-flash"
+GROQ_API_KEY = ""
+GROQ_MODEL = "openai/gpt-oss-120b"
+AGENT_MAX_LLM_ROUNDS = 1
+```
+
+Root-level secrets become environment variables, which `config.py` reads.
+
+## Docker (Phase 11)
+
+One image (`Dockerfile`: Python 3.12 slim, uv with `uv.lock`, `libgomp1`, a non-root user, no
+AutoGluon) runs three services in `docker-compose.yml`: `api`, `worker` and `ui`. They share
+one volume (`automl-data`) for the database and the runs. Keys come from `.env` when the
+containers start; `.dockerignore` keeps `.env`, `data/`, `artifacts/`, `.venv*`, caches and
+`.git` out of the image. Only the ui is published, and only on 127.0.0.1. The API is reachable
+only inside the container network and has a health check on `/health`.
+
+```bash
+docker compose up --build     # then open http://127.0.0.1:8501
+docker compose ps             # api shows "healthy"
+docker compose down           # stop (add -v to delete the runs and the database)
+```
+
+Needs Docker Compose 2.24 or newer (for an optional `.env`).
+
+## Automatic checks (Phase 11)
+
+GitHub Actions (`.github/workflows/ci.yml`) runs on every push: `ruff check`, `ruff format
+--check`, `pytest` and `docker build`. It uses no API keys (`LLM_PROVIDER=none`, tests use a
+fake LLM) and never pushes the image.

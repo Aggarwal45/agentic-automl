@@ -1,0 +1,132 @@
+[
+  {
+    "action": "parse_number",
+    "column": "alcohol",
+    "cells_changed": 0,
+    "cells_converted": 178,
+    "became_missing": 0,
+    "rows_removed": 0,
+    "note": "",
+    "warning": ""
+  },
+  {
+    "action": "parse_number",
+    "column": "malic_acid",
+    "cells_changed": 0,
+    "cells_converted": 178,
+    "became_missing": 0,
+    "rows_removed": 0,
+    "note": "",
+    "warning": ""
+  },
+  {
+    "action": "parse_number",
+    "column": "ash",
+    "cells_changed": 0,
+    "cells_converted": 178,
+    "became_missing": 0,
+    "rows_removed": 0,
+    "note": "",
+    "warning": ""
+  },
+  {
+    "action": "parse_number",
+    "column": "alcalinity_of_ash",
+    "cells_changed": 0,
+    "cells_converted": 178,
+    "became_missing": 0,
+    "rows_removed": 0,
+    "note": "",
+    "warning": ""
+  },
+  {
+    "action": "parse_number",
+    "column": "magnesium",
+    "cells_changed": 0,
+    "cells_converted": 178,
+    "became_missing": 0,
+    "rows_removed": 0,
+    "note": "",
+    "warning": ""
+  },
+  {
+    "action": "parse_number",
+    "column": "total_phenols",
+    "cells_changed": 0,
+    "cells_converted": 178,
+    "became_missing": 0,
+    "rows_removed": 0,
+    "note": "",
+    "warning": ""
+  },
+  {
+    "action": "parse_number",
+    "column": "flavanoids",
+    "cells_changed": 0,
+    "cells_converted": 178,
+    "became_missing": 0,
+    "rows_removed": 0,
+    "note": "",
+    "warning": ""
+  },
+  {
+    "action": "parse_number",
+    "column": "nonflavanoid_phenols",
+    "cells_changed": 0,
+    "cells_converted": 178,
+    "became_missing": 0,
+    "rows_removed": 0,
+    "note": "",
+    "warning": ""
+  },
+  {
+    "action": "parse_number",
+    "column": "proanthocyanins",
+    "cells_changed": 0,
+    "cells_converted": 178,
+    "became_missing": 0,
+    "rows_removed": 0,
+    "note": "",
+    "warning": ""
+  },
+  {
+    "action": "parse_number",
+    "column": "color_intensity",
+    "cells_changed": 0,
+    "cells_converted": 178,
+    "became_missing": 0,
+    "rows_removed": 0,
+    "note": "",
+    "warning": ""
+  },
+  {
+    "action": "parse_number",
+    "column": "hue",
+    "cells_changed": 0,
+    "cells_converted": 178,
+    "became_missing": 0,
+    "rows_removed": 0,
+    "note": "",
+    "warning": ""
+  },
+  {
+    "action": "parse_number",
+    "column": "od280/od315_of_diluted_wines",
+    "cells_changed": 0,
+    "cells_converted": 178,
+    "became_missing": 0,
+    "rows_removed": 0,
+    "note": "",
+    "warning": ""
+  },
+  {
+    "action": "parse_number",
+    "column": "proline",
+    "cells_changed": 0,
+    "cells_converted": 178,
+    "became_missing": 0,
+    "rows_removed": 0,
+    "note": "",
+    "warning": ""
+  }
+]

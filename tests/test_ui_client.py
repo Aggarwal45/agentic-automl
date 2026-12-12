@@ -169,7 +169,10 @@ def test_the_streamlit_config_matches_the_app_command():
 
     config_file = Path(__file__).resolve().parents[1] / ".streamlit" / "config.toml"
     config = tomllib.loads(config_file.read_text(encoding="utf-8"))
-    assert config["server"]["address"] == "127.0.0.1"
+    # Phase 11: no address or port, so Streamlit Community Cloud can choose its own. On
+    # this computer `uv run automl app` passes 127.0.0.1 (tested above).
+    assert "address" not in config["server"] and "port" not in config["server"]
+    assert config["server"]["maxUploadSize"] == 10  # the public demo's limit
     assert config["browser"]["gatherUsageStats"] is False
     assert config["client"]["toolbarMode"] == "minimal"  # no toolbar, no Deploy button
 
@@ -177,3 +180,19 @@ def test_the_streamlit_config_matches_the_app_command():
 def test_info_never_contains_a_key(tmp_path):
     settings = settings_for(tmp_path, gemini_api_key="secret-key-123", llm_provider="gemini")
     assert "secret-key-123" not in json.dumps(DemoClient(settings).info())
+
+
+def test_the_app_command_says_that_demo_mode_starts_its_own_worker(tmp_path, monkeypatch):
+    """Phase 11: demo mode needs no worker command (it was asked for in Phase 10)."""
+    import subprocess
+
+    from typer.testing import CliRunner
+
+    from automl_agent import cli
+
+    monkeypatch.setattr(cli, "get_settings", lambda: settings_for(tmp_path, app_mode="demo"))
+    monkeypatch.setattr(subprocess, "run", lambda args, **options: None)
+    result = CliRunner().invoke(cli.app, ["app"])
+    assert result.exit_code == 0, result.output
+    assert "starts its own single worker" in result.output
+    assert "uv run automl worker" not in result.output

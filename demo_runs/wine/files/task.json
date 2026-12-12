@@ -1,0 +1,13 @@
+{
+  "supported": true,
+  "problem_type": "multiclass",
+  "target": "cultivar",
+  "positive_label": null,
+  "metric": "f1_macro",
+  "metric_quote": null,
+  "split": "stratified",
+  "split_column": null,
+  "confidence": 0.99,
+  "reason": "The goal is to predict the categorical column 'cultivar' from the other numeric features, which is a multiclass classification problem.",
+  "alternatives": []
+}

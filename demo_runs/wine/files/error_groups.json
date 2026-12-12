@@ -1,0 +1,14 @@
+{
+  "made_from": "out-of-fold predictions of the training rows",
+  "measure": "share of wrong predictions",
+  "rows": 142,
+  "overall": 0.014084507042253521,
+  "groups": [
+    {
+      "rule": "alcalinity_of_ash > 22.25",
+      "rows": 29,
+      "share": 0.20422535211267606,
+      "error": 0.06896551724137931
+    }
+  ]
+}

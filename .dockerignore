@@ -1,0 +1,21 @@
+# Never sent to Docker: secrets, data, run outputs, local environments, caches and Git.
+.env
+.env.*
+**/.env
+.streamlit/secrets.toml
+data/
+artifacts/
+.venv*
+**/__pycache__
+**/*.py[cod]
+.pytest_cache/
+.pytest_tmp/
+.ruff_cache/
+.git
+.github/
+.claude/
+.vscode/
+tests/
+# AutoGluon has its own environment and is not part of the image
+benchmarks/run_autogluon.py
+benchmarks/autogluon-requirements.txt

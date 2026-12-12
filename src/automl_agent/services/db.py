@@ -295,3 +295,58 @@ def runs_in(path: str | Path, statuses: tuple[str, ...]) -> list[dict]:
     with closing(open_runs(path)) as connection:
         query = f"SELECT * FROM runs WHERE status IN ({marks}) ORDER BY created_at"
         return [dict(row) for row in connection.execute(query, list(statuses))]
+
+
+# ---------- demo mode (Phase 11) ----------
+
+
+def count_runs_since(path: str | Path, since: str, skip: tuple[str, ...] = ()) -> int:
+    """How many runs were created at or after `since` (an ISO time like now_text()).
+    skip: run IDs that do not count (the finished examples of the demo)."""
+    with closing(open_runs(path)) as connection:
+        rows = connection.execute("SELECT id FROM runs WHERE created_at >= ?", [since])
+        return sum(1 for row in rows if row["id"] not in skip)
+
+
+# Calls that were really sent to a provider. "budget" and "cache" calls were not.
+SENT_STATUSES = ("ok", "invalid", "rate_limited", "daily_limit", "error")
+
+
+def count_llm_calls_since(path: str | Path, since: str) -> int:
+    path = Path(path)
+    if not path.is_file():
+        return 0
+    marks = ", ".join("?" for _ in SENT_STATUSES)
+    query = f"SELECT COUNT(*) FROM llm_calls WHERE time >= ? AND status IN ({marks})"
+    with closing(connect(path)) as connection:
+        connection.execute(LLM_CALLS_TABLE)
+        return connection.execute(query, [since, *SENT_STATUSES]).fetchone()[0]
+
+
+def insert_example(path: str | Path, run: dict, events: list[dict], rounds: list[dict]) -> bool:
+    """Add a finished example run with its events and rounds, as they were saved.
+    False (and nothing written) if a run with this ID is already there."""
+    with closing(open_runs(path)) as connection, connection:
+        connection.execute(ROUNDS_TABLE)
+        found = connection.execute("SELECT 1 FROM runs WHERE id = ?", [run["id"]]).fetchone()
+        if found:
+            return False
+        _insert(connection, "runs", run)
+        for event in events:
+            row = {k: v for k, v in event.items() if k not in ("id", "details")}
+            row["details_json"] = (
+                json.dumps(event["details"], default=str) if event.get("details") else None
+            )
+            _insert(connection, "events", row)
+        for one in rounds:
+            _insert(connection, "rounds", {k: v for k, v in one.items() if k != "id"})
+    return True
+
+
+def delete_run(path: str | Path, run_id: str) -> None:
+    """Remove a run, its events and its rounds. The llm_calls log stays (no data in it)."""
+    with closing(open_runs(path)) as connection, connection:
+        connection.execute(ROUNDS_TABLE)
+        for table in ("events", "rounds"):
+            connection.execute(f"DELETE FROM {table} WHERE run_id = ?", [run_id])
+        connection.execute("DELETE FROM runs WHERE id = ?", [run_id])

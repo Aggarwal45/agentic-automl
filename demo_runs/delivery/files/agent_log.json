@@ -1,0 +1,65 @@
+{
+  "metric": "rmse",
+  "metric_name": "RMSE",
+  "max_llm_rounds": 3,
+  "rounds": [
+    {
+      "number": 0,
+      "made_by": "default plan",
+      "diagnosis": "",
+      "changes": [],
+      "best_model": "catboost",
+      "score": 4.844789276398689,
+      "spread": 0.4035982333612449,
+      "fold_scores": [
+        -4.698230717251941,
+        -4.565660604524599,
+        -5.1434386982419005,
+        -4.352518354032828,
+        -5.4640980079421775
+      ],
+      "gain": null,
+      "needed": null,
+      "kept": true,
+      "outcome": "Round 0 (default plan): best model catboost, CV RMSE 4.8448 (spread 0.4036).",
+      "seconds": 9.8
+    },
+    {
+      "number": 1,
+      "made_by": "groq (openai/gpt-oss-120b)",
+      "diagnosis": "Catboost is best (CV RMSE 4.8448) but shows a huge train‑CV gap (3.3546), indicating over‑fitting. The target is moderately skewed (0.68) and errors are larger for high‑value rows, suggesting a log‑transform could help. One‑hot encoding of categorical columns may contribute to the gap; target encoding can reduce dimensionality and noise for rare categories.",
+      "changes": [
+        {
+          "what": "target transform: log1p",
+          "why": "Target skew 0.68 and higher errors on large delivery times; log1p often reduces over‑fit and improves RMSE."
+        },
+        {
+          "what": "encode 'kitchen' with target",
+          "why": "One‑hot on 5 kitchen categories may cause over‑fit; target encoding can capture mean delivery time per kitchen with less variance."
+        },
+        {
+          "what": "encode 'weather' with target",
+          "why": "Similarly, one‑hot on 4 weather types inflates features; target encoding should regularize and may close the train‑CV gap."
+        }
+      ],
+      "best_model": "catboost",
+      "score": 5.237451124601651,
+      "spread": 0.5038602182801969,
+      "fold_scores": [
+        -4.872922524808643,
+        -4.861790366555827,
+        -5.6602396862949815,
+        -4.7771799191138635,
+        -6.015123126234941
+      ],
+      "gain": -0.3926618482029619,
+      "needed": 0.070122327227688,
+      "kept": false,
+      "outcome": "Round 1: best model catboost, CV RMSE 5.2375 (spread 0.5039), against 4.8448 for round 0. Mean gain over the folds -0.3927; more than 0.0701 was needed: not better.",
+      "seconds": 7.5
+    }
+  ],
+  "best_round": 0,
+  "stop_code": "not_better",
+  "stop_reason": "Round 1 was not better than round 0, so round 0's plan stays."
+}

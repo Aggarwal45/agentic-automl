@@ -1,0 +1,309 @@
+{
+  "rows": 1000,
+  "n_columns": 10,
+  "encoding": "utf-8",
+  "separator": ",",
+  "duplicate_rows": 0,
+  "missing_values": [
+    "",
+    "?",
+    "#N/A",
+    "#N/A N/A",
+    "#NA",
+    "-1.#IND",
+    "-1.#QNAN",
+    "-NaN",
+    "-nan",
+    "1.#IND",
+    "1.#QNAN",
+    "<NA>",
+    "N/A",
+    "NA",
+    "NULL",
+    "NaN",
+    "None",
+    "n/a",
+    "nan",
+    "null"
+  ],
+  "notes": [],
+  "columns": [
+    {
+      "name": "customer_id",
+      "kind": "id",
+      "missing_pct": 0.0,
+      "n_unique": 1000,
+      "samples": [
+        "C00001",
+        "C00002",
+        "C00003",
+        "C00004",
+        "C00005"
+      ],
+      "minimum": null,
+      "maximum": null,
+      "median": null,
+      "skew": null,
+      "outliers": null,
+      "warnings": [],
+      "number_format": null,
+      "date_formats": null,
+      "label_mapping": []
+    },
+    {
+      "name": "gender",
+      "kind": "category",
+      "missing_pct": 0.0,
+      "n_unique": 6,
+      "samples": [
+        "F",
+        "Female",
+        "female",
+        "Male",
+        "M"
+      ],
+      "minimum": null,
+      "maximum": null,
+      "median": null,
+      "skew": null,
+      "outliers": null,
+      "warnings": [
+        "similar labels will be merged: 'F' -> 'female', 'Female' -> 'female', 'Male' -> 'male', 'M' -> 'male'"
+      ],
+      "number_format": null,
+      "date_formats": null,
+      "label_mapping": [
+        {
+          "source": "f",
+          "target": "female"
+        },
+        {
+          "source": "female",
+          "target": "female"
+        },
+        {
+          "source": "m",
+          "target": "male"
+        },
+        {
+          "source": "male",
+          "target": "male"
+        }
+      ]
+    },
+    {
+      "name": "age",
+      "kind": "number",
+      "missing_pct": 5.0,
+      "n_unique": 62,
+      "samples": [
+        "62.0",
+        "58.0",
+        "23.0",
+        "52.0",
+        "56.0"
+      ],
+      "minimum": 18.0,
+      "maximum": 79.0,
+      "median": 50.0,
+      "skew": -0.05,
+      "outliers": 0,
+      "warnings": [],
+      "number_format": {
+        "decimal": ".",
+        "thousands": "",
+        "currency": null,
+        "percent": false
+      },
+      "date_formats": null,
+      "label_mapping": []
+    },
+    {
+      "name": "city",
+      "kind": "category",
+      "missing_pct": 0.0,
+      "n_unique": 5,
+      "samples": [
+        "DELHI",
+        "Delhi",
+        "Pune",
+        "pune",
+        "Chennai"
+      ],
+      "minimum": null,
+      "maximum": null,
+      "median": null,
+      "skew": null,
+      "outliers": null,
+      "warnings": [
+        "similar labels will be merged: 'DELHI' -> 'Delhi', 'pune' -> 'Pune'"
+      ],
+      "number_format": null,
+      "date_formats": null,
+      "label_mapping": [
+        {
+          "source": "chennai",
+          "target": "Chennai"
+        },
+        {
+          "source": "delhi",
+          "target": "Delhi"
+        },
+        {
+          "source": "pune",
+          "target": "Pune"
+        }
+      ]
+    },
+    {
+      "name": "plan",
+      "kind": "category",
+      "missing_pct": 0.0,
+      "n_unique": 3,
+      "samples": [
+        "Basic",
+        "Premium",
+        "Standard"
+      ],
+      "minimum": null,
+      "maximum": null,
+      "median": null,
+      "skew": null,
+      "outliers": null,
+      "warnings": [],
+      "number_format": null,
+      "date_formats": null,
+      "label_mapping": []
+    },
+    {
+      "name": "months_as_customer",
+      "kind": "number",
+      "missing_pct": 0.0,
+      "n_unique": 71,
+      "samples": [
+        "68",
+        "45",
+        "49",
+        "64",
+        "42"
+      ],
+      "minimum": 1.0,
+      "maximum": 71.0,
+      "median": 37.0,
+      "skew": -0.05,
+      "outliers": 0,
+      "warnings": [],
+      "number_format": {
+        "decimal": ".",
+        "thousands": "",
+        "currency": null,
+        "percent": false
+      },
+      "date_formats": null,
+      "label_mapping": []
+    },
+    {
+      "name": "monthly_fee",
+      "kind": "number",
+      "missing_pct": 0.0,
+      "n_unique": 519,
+      "samples": [
+        "₹311",
+        "₹712",
+        "₹811",
+        "₹359",
+        "₹514"
+      ],
+      "minimum": 180.0,
+      "maximum": 1384.0,
+      "median": 381.0,
+      "skew": 1.0,
+      "outliers": 11,
+      "warnings": [
+        "commas read as thousands separators (for example '1,110'), because the file separates values with commas",
+        "numbers stored as text (for example '₹311'): will be converted"
+      ],
+      "number_format": {
+        "decimal": ".",
+        "thousands": ",",
+        "currency": "₹",
+        "percent": false
+      },
+      "date_formats": null,
+      "label_mapping": []
+    },
+    {
+      "name": "support_calls_last_3_months",
+      "kind": "number",
+      "missing_pct": 0.0,
+      "n_unique": 7,
+      "samples": [
+        "3",
+        "0",
+        "4",
+        "1",
+        "5"
+      ],
+      "minimum": 0.0,
+      "maximum": 6.0,
+      "median": 1.0,
+      "skew": 0.8,
+      "outliers": 55,
+      "warnings": [],
+      "number_format": {
+        "decimal": ".",
+        "thousands": "",
+        "currency": null,
+        "percent": false
+      },
+      "date_formats": null,
+      "label_mapping": []
+    },
+    {
+      "name": "late_payments",
+      "kind": "number",
+      "missing_pct": 0.0,
+      "n_unique": 5,
+      "samples": [
+        "1",
+        "0",
+        "2",
+        "3",
+        "4"
+      ],
+      "minimum": 0.0,
+      "maximum": 4.0,
+      "median": 0.0,
+      "skew": 1.24,
+      "outliers": 26,
+      "warnings": [],
+      "number_format": {
+        "decimal": ".",
+        "thousands": "",
+        "currency": null,
+        "percent": false
+      },
+      "date_formats": null,
+      "label_mapping": []
+    },
+    {
+      "name": "left_company",
+      "kind": "category",
+      "missing_pct": 0.0,
+      "n_unique": 2,
+      "samples": [
+        "no",
+        "yes"
+      ],
+      "minimum": null,
+      "maximum": null,
+      "median": null,
+      "skew": null,
+      "outliers": null,
+      "warnings": [],
+      "number_format": null,
+      "date_formats": null,
+      "label_mapping": []
+    }
+  ]
+}

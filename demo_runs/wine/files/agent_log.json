@@ -1,0 +1,31 @@
+{
+  "metric": "f1_macro",
+  "metric_name": "macro F1",
+  "max_llm_rounds": 3,
+  "rounds": [
+    {
+      "number": 0,
+      "made_by": "default plan",
+      "diagnosis": "",
+      "changes": [],
+      "best_model": "random_forest",
+      "score": 0.9791242812914639,
+      "spread": 0.01706160674664568,
+      "fold_scores": [
+        0.9645191409897292,
+        0.9645191409897292,
+        1.0,
+        1.0,
+        0.9665831244778613
+      ],
+      "gain": null,
+      "needed": null,
+      "kept": true,
+      "outcome": "Round 0 (default plan): best model random_forest, CV macro F1 0.9791 (spread 0.0171).",
+      "seconds": 9.3
+    }
+  ],
+  "best_round": 0,
+  "stop_code": "review_stop",
+  "stop_reason": "The LLM said stop: All models achieve very high CV macro F1 (~0.97-0.98) with small spread and minimal gaps. No class shows low recall (lowest recall 0.95). No clear improvement path needed."
+}
