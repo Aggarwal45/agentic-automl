@@ -40,6 +40,14 @@ def default_task(goal: str, profile: DatasetProfile, data: pd.DataFrame) -> Task
     target = column_named_in(goal, usable)
     if target is None:
         return None
+    reason = f"Chosen by simple rules: the column '{target}' is named in the goal."
+    return task_for_column(target, profile, data, DEFAULT_CONFIDENCE, reason)
+
+
+def task_for_column(
+    target: str, profile: DatasetProfile, data: pd.DataFrame, confidence: float, reason: str
+) -> TaskSpec:
+    """The task for a known target: guessed problem type, usual metric and split."""
     y = cleaned_target(target, profile, data)
     problem_type = guess_problem_type(y)
     return TaskSpec(
@@ -48,8 +56,8 @@ def default_task(goal: str, profile: DatasetProfile, data: pd.DataFrame) -> Task
         target=target,
         metric=default_metric(problem_type, y),
         split=default_split(problem_type),
-        confidence=DEFAULT_CONFIDENCE,
-        reason=f"Chosen by simple rules: the column '{target}' is named in the goal."[:500],
+        confidence=confidence,
+        reason=reason[:500],
     )
 
 

@@ -1,0 +1,132 @@
+# LLM evaluation: dev cases (failed)
+
+Prompt understand_task version 2.1.
+
+## gemini-3.6-flash (gemini): 5 of 18 failed
+
+- **adult_unclear_family** (unclear): target right but confidence not below 0.7
+  - Query: Predict a person's family situation.
+  - Expected: multiclass, target marital.status or relationship, metric f1_macro
+  - Answer: multiclass, target relationship, metric f1_macro
+  - Confidence: 0.85
+  - Reason: The user wants to predict a person's family situation, which maps best to the 'relationship' column (or 'marital.status'). 'relationship' is a categorical column with 6 classes.
+- **adult_unclear_investments** (unclear): target right but confidence not below 0.7
+  - Query: Predict how a person's investments went.
+  - Expected: regression, target capital.gain or capital.loss, metric rmse
+  - Answer: regression, target capital.gain, metric rmse
+  - Confidence: 0.70
+  - Reason: The user wants to predict how a person's investments went, which corresponds to investment capital gains/losses (e.g. capital.gain).
+- **bike_unclear_rider_group** (unclear): target right but confidence not below 0.7
+  - Query: Predict the bike rentals of one kind of rider.
+  - Expected: regression, target casual or registered, metric rmse
+  - Answer: regression, target casual, metric rmse
+  - Confidence: 0.85
+  - Reason: The goal asks to predict bike rentals for 'one kind of rider', which refers to either 'casual' or 'registered' riders rather than total 'count'. 'casual' is selected as a numeric target for regression.
+- **forest_unclear_shade** (unclear): target right but confidence not below 0.7
+  - Query: Predict how much shade each spot gets.
+  - Expected: regression, target Hillshade_9am or Hillshade_Noon or Hillshade_3pm, metric rmse
+  - Answer: regression, target Hillshade_Noon, metric rmse
+  - Confidence: 0.80
+  - Reason: The goal asks to predict how much shade a spot receives, which corresponds to the hillshade measure columns such as Hillshade_Noon.
+- **forest_unclear_water** (unclear): target right but confidence not below 0.7
+  - Query: Predict how far each spot is from water.
+  - Expected: regression, target Horizontal_Distance_To_Hydrology or Vertical_Distance_To_Hydrology, metric rmse
+  - Answer: regression, target Horizontal_Distance_To_Hydrology, metric rmse
+  - Confidence: 0.95
+  - Reason: The goal is to predict how far each spot is from water, which corresponds to the numerical column Horizontal_Distance_To_Hydrology.
+
+## openai/gpt-oss-120b (groq): 10 of 44 failed
+
+- **adult_unclear_family** (unclear): target right but confidence not below 0.7
+  - Query: Predict a person's family situation.
+  - Expected: multiclass, target marital.status or relationship, metric f1_macro
+  - Answer: multiclass, target marital.status, metric f1_macro
+  - Confidence: 0.97
+  - Reason: The goal is to predict a person's family situation, which corresponds to the categorical 'marital.status' column. This is a multiclass classification problem, so the usual metric is f1_macro and a random split is appropriate.
+- **adult_unclear_investments** (unclear): refused a supported goal
+  - Query: Predict how a person's investments went.
+  - Expected: regression, target capital.gain or capital.loss, metric rmse
+  - Answer: not supported
+  - Confidence: 0.95
+  - Reason: The dataset lacks a column representing a person's investment outcome, so there is no target to predict for the stated goal.
+- **bike_unclear_rider_group** (unclear): target right but confidence not below 0.7
+  - Query: Predict the bike rentals of one kind of rider.
+  - Expected: regression, target casual or registered, metric rmse
+  - Answer: regression, target casual, metric rmse
+  - Confidence: 0.93
+  - Reason: The goal is to predict the number of bike rentals for a specific rider type, which corresponds to the 'casual' column. This is a regression task and the default metric is RMSE; a random split is appropriate.
+- **california_clear_mae** (clear): metric
+  - Query: Predict MedHouseVal and measure the error with the mean absolute error.
+  - Expected: regression, target MedHouseVal, metric mae
+  - Answer: regression, target MedHouseVal, metric rmse (the LLM said mae; replaced by the metric rule)
+  - Confidence: 0.99
+  - Reason: The goal is to predict the numeric column MedHouseVal and evaluate with mean absolute error, which is a regression task.
+- **forest_unclear_shade** (unclear): refused a supported goal
+  - Query: Predict how much shade each spot gets.
+  - Expected: regression, target Hillshade_9am or Hillshade_Noon or Hillshade_3pm, metric rmse
+  - Answer: not supported
+  - Confidence: 0.99
+  - Reason: The dataset has no column representing shade amount; the goal asks to predict shade, which is not a target column, so the task cannot be framed as predicting an existing column.
+- **forest_unclear_water** (unclear): target right but confidence not below 0.7
+  - Query: Predict how far each spot is from water.
+  - Expected: regression, target Horizontal_Distance_To_Hydrology or Vertical_Distance_To_Hydrology, metric rmse
+  - Answer: regression, target Horizontal_Distance_To_Hydrology, metric rmse
+  - Confidence: 0.97
+  - Reason: The goal asks for predicting a numeric distance to water, which matches the Horizontal_Distance_To_Hydrology column; this is a regression task with standard RMSE metric.
+- **house_clear_rmsle** (clear): metric
+  - Query: Predict SalePrice and judge the model by RMSLE.
+  - Expected: regression, target SalePrice, metric rmsle
+  - Answer: regression, target SalePrice, metric rmse (the LLM said rmsle; replaced by the metric rule)
+  - Confidence: 0.92
+  - Reason: The goal explicitly asks to predict SalePrice and evaluate with RMSLE, which is a regression metric.
+- **obesity_unclear_size** (unclear): target right but confidence not below 0.7
+  - Query: Predict how big each person is.
+  - Expected: regression, target Height or Weight, metric rmse
+  - Answer: regression, target Weight, metric rmse
+  - Confidence: 0.80
+  - Reason: The goal asks to predict a numeric measure of a person's size; Weight is a continuous variable suitable for regression.
+- **telco_ns_email** (not_supported): said supported
+  - Query: Write a friendly email to each customer who might leave.
+  - Expected: not supported
+  - Answer: binary, target Churn, metric roc_auc
+  - Confidence: 0.90
+  - Reason: The goal is to identify customers who might leave, i.e., predict the 'Churn' column (binary classification). Standard metric is ROC AUC and stratified split is appropriate for class balance.
+- **telco_unclear_streaming** (unclear): refused a supported goal
+  - Query: Predict which customers will take our streaming add-on.
+  - Expected: multiclass, target StreamingTV or StreamingMovies, metric f1_macro
+  - Answer: not supported
+  - Confidence: 0.90
+  - Reason: The goal is to predict whether customers will take a streaming add‑on, but no explicit target column for streaming add‑on adoption exists in the provided dataset. Without a clear target column, this is not a standard supervised prediction task.
+
+## qwen/qwen3.8-27b (groq): 5 of 43 failed
+
+- **credit_ns_receipts** (not_supported): said supported
+  - Query: Detect fraud from photos of the paper receipts.
+  - Expected: not supported
+  - Answer: binary, target Class, metric average_precision
+  - Confidence: 0.85
+  - Reason: The goal is to detect fraud, which maps to the binary 'Class' column (0 vs 1). The positive class (fraud) is rare (median is 0, indicating most rows are non-fraud), so average_precision is the appropriate metric.
+- **forest_unclear_shade** (unclear): refused a supported goal
+  - Query: Predict how much shade each spot gets.
+  - Expected: regression, target Hillshade_9am or Hillshade_Noon or Hillshade_3pm, metric rmse
+  - Answer: not supported
+  - Confidence: 0.85
+  - Reason: The goal 'predict how much shade each spot gets' is ambiguous: there are three hillshade columns (Hillshade_9am, Hillshade_Noon, Hillshade_3pm) and the goal does not specify which time of day or whether it means all three. A single target column cannot be determined.
+- **forest_unclear_water** (unclear): target right but confidence not below 0.7
+  - Query: Predict how far each spot is from water.
+  - Expected: regression, target Horizontal_Distance_To_Hydrology or Vertical_Distance_To_Hydrology, metric rmse
+  - Answer: regression, target Horizontal_Distance_To_Hydrology, metric rmse
+  - Confidence: 0.95
+  - Reason: 'How far each spot is from water' directly maps to Horizontal_Distance_To_Hydrology, which is a numeric distance column, making this a regression task.
+- **obesity_unclear_size** (unclear): target right but confidence not below 0.7
+  - Query: Predict how big each person is.
+  - Expected: regression, target Height or Weight, metric rmse
+  - Answer: regression, target Weight, metric rmse
+  - Confidence: 0.70
+  - Reason: 'Predict how big each person is' most naturally maps to Weight, a numeric column, making this a regression task. It could also refer to Height or NObeyesdad, but Weight is the most direct interpretation of 'how big'.
+- **telco_ns_email** (not_supported): said supported
+  - Query: Write a friendly email to each customer who might leave.
+  - Expected: not supported
+  - Answer: binary, target Churn, metric roc_auc
+  - Confidence: 0.95
+  - Reason: The goal is to identify customers who might leave (churn), which corresponds to predicting the 'Churn' column. This is a standard binary classification task.

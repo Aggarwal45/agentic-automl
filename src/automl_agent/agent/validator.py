@@ -162,6 +162,19 @@ def check_task_against_data(
     errors = _type_errors(task, target)
     errors += _label_errors(task, data[task.target], profile.missing_values)
     errors += _split_errors(task, columns)
+    errors += _alternative_errors(task, columns)
+    return errors
+
+
+def _alternative_errors(task: TaskSpec, columns: dict) -> list[str]:
+    """Every other possible target must be a column that could be predicted."""
+    errors = []
+    for name in task.alternatives:
+        column = columns.get(name)
+        if column is None:
+            errors.append(f"alternatives: column '{name}' does not exist")
+        elif column.kind in {"id", "constant"}:
+            errors.append(f"alternatives: '{name}' cannot be predicted ({column.kind} column)")
     return errors
 
 

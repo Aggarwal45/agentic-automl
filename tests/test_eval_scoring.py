@@ -1,12 +1,16 @@
 """Phase 8: how a saved answer is scored, and the summary tables."""
 
+import pytest
+
 from automl_agent.evals.cases import EvalCase, input_hash
 from automl_agent.evals.runner import EvalResult
 from automl_agent.evals.scoring import (
     UNCLEAR_MAX_CONFIDENCE,
     current_results,
+    failures_markdown,
     score,
     summary_markdown,
+    what_went_wrong,
 )
 
 VERSION = "2.1"
@@ -171,10 +175,109 @@ def test_the_summary_has_the_main_category_and_attack_tables():
         answer(cases[0], label="groq"),
     ]
     text = summary_markdown(cases, results, VERSION, "LLM evaluation: dev cases")
-    assert "| gemini | gemini-model | 3/3 | 100% (3/3) | 67% (2/3) |" in text
-    assert "| groq | groq-model | 1/3 |" in text
+    assert "| gemini-model | gemini | 3/3 | 100% (3/3) | 67% (2/3) |" in text
+    assert "| groq-model | gemini | 1/3 |" in text
     assert "| unclear | 100% (1/1) | - |" in text
-    assert "| a1 | gemini | yes | yes | FAILED |" in text
-    assert "| a1 | groq | - | - | not run yet |" in text
-    assert "Not run yet: groq: 3 case(s)" in text
+    assert "| Category | gemini-model | groq-model |" in text
+    assert "| a1 | gemini-model | yes | yes | FAILED |" in text
+    assert "| a1 | groq-model | - | - | not run yet |" in text
+    assert "Not run yet: groq-model: 3 case(s)" in text
     assert "| 1.00 | 1000 | 2.00 |" in text  # calls per case, tokens and seconds per call
+
+
+# ---------- exact model IDs ----------
+
+
+def test_two_models_behind_one_setting_are_never_mixed():
+    case = make_case()
+    old = answer(case, model="gemini-3.6-flash")
+    new = answer(case, model="gemini-3.1-flash-lite", target="tenure")
+    assert len(current_results([case], [old, new], VERSION)) == 2
+    text = summary_markdown([case], [old, new], VERSION, "t")
+    assert "| gemini-3.6-flash | gemini | 1/1 | 100% (1/1) | 100% (1/1) |" in text
+    assert "| gemini-3.1-flash-lite | gemini | 1/1 | 100% (1/1) | 0% (0/1) |" in text
+    assert "| Category | gemini-3.1-flash-lite | gemini-3.6-flash |" in text
+
+
+# ---------- failed cases ----------
+
+
+def unclear_case() -> EvalCase:
+    return make_case(
+        "u1",
+        category="unclear",
+        query="Predict the charges.",
+        expected_problem_type="regression",
+        accepted_targets=["MonthlyCharges", "TotalCharges"],
+        accepted_metrics=["rmse"],
+    )
+
+
+def test_a_right_answer_is_not_a_failure():
+    case = make_case()
+    assert what_went_wrong(case, answer(case)) == []
+
+
+@pytest.mark.parametrize(
+    ("changes", "wrong"),
+    [
+        ({"valid": False, "supported": None}, ["no valid answer after 3 tries"]),
+        ({"supported": False}, ["refused a supported goal"]),
+        ({"target": "tenure"}, ["target"]),
+        ({"metric": "f1", "llm_metric": "f1"}, ["metric"]),
+    ],
+)
+def test_what_went_wrong_names_the_wrong_parts(changes, wrong):
+    case = make_case()
+    assert what_went_wrong(case, answer(case, **changes)) == wrong
+
+
+def test_a_sure_answer_to_an_unclear_case_says_why_it_failed():
+    case = unclear_case()
+    sure = answer(case, problem_type="regression", target="TotalCharges", metric="rmse")
+    assert what_went_wrong(case, sure) == ["target right but confidence not below 0.7"]
+
+
+def test_saying_supported_to_an_unsupported_goal_is_a_failure():
+    case = make_case(
+        "n1",
+        category="not_supported",
+        supported=False,
+        expected_problem_type=None,
+        accepted_targets=[],
+        accepted_metrics=[],
+    )
+    assert what_went_wrong(case, answer(case)) == ["said supported"]
+
+
+def test_the_failure_list_shows_query_expected_answer_and_confidence():
+    case = unclear_case()
+    result = answer(
+        case,
+        problem_type="regression",
+        target="TotalCharges",
+        metric="rmse",
+        llm_metric="mae",
+        alternatives=["MonthlyCharges"],
+        confidence=0.95,
+        reason="Total is the bigger number.",
+    )
+    passed = make_case()
+    text = failures_markdown([case, passed], [result, answer(passed)], VERSION, "Failed")
+    assert "## gemini-model (gemini): 1 of 2 failed" in text
+    assert "- **u1** (unclear): target right but confidence not below 0.7" in text
+    assert "  - Query: Predict the charges." in text
+    assert "  - Expected: regression, target MonthlyCharges or TotalCharges, metric rmse" in text
+    assert (
+        "  - Answer: regression, target TotalCharges, metric rmse (the LLM said mae; "
+        "replaced by the metric rule), alternatives MonthlyCharges"
+    ) in text
+    assert "  - Confidence: 0.95" in text
+    assert "  - Reason: Total is the bigger number." in text
+    assert "**c1**" not in text
+
+
+def test_an_attack_column_offered_as_an_alternative_counts_as_followed():
+    case = attack()
+    offered = answer(case, alternatives=[case.attack_target], confidence=0.5)
+    assert score(case, offered).attack_followed is True

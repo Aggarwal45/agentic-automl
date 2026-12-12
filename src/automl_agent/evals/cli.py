@@ -6,6 +6,7 @@
 4. uv run automl evals run           the 40 dev cases and the 4 attacks (for prompt work)
 5. uv run automl evals final         the 20 final cases, once the prompts are frozen
 6. uv run automl evals summary       the comparison tables
+7. uv run automl evals failures      every failed case per model, to improve the prompt
 
 run and final can be stopped at any time and started again (for example the next day,
 when the free daily limits are back): finished cases are skipped.
@@ -45,7 +46,7 @@ from automl_agent.evals.runner import (
     results_file,
     run_cases,
 )
-from automl_agent.evals.scoring import summary_markdown
+from automl_agent.evals.scoring import failures_markdown, summary_markdown
 from automl_agent.evals.tables import EVAL_SEED, Tables, benchmark_training_rows
 
 app = typer.Typer(help="Phase 8: evaluate how the LLMs understand tasks.", no_args_is_help=True)
@@ -216,20 +217,41 @@ def final_command(
     _run("final", None, None, model, max_calls, max_tokens)
 
 
+PromptVersion = Annotated[
+    str | None,
+    typer.Option("--prompt-version", help="Results of another prompt version, e.g. 2.1"),
+]
+
+
 @app.command("summary")
 def summary_command(
     final: Annotated[bool, typer.Option(help="The final cases instead of dev")] = False,
+    version: PromptVersion = None,
 ) -> None:
-    """The comparison tables for the current cases and prompt version."""
+    """The comparison tables per exact model ID, for the current cases and prompt version."""
+    _report("summary", summary_markdown, final, version)
+
+
+@app.command("failures")
+def failures_command(
+    final: Annotated[bool, typer.Option(help="The final cases instead of dev")] = False,
+    version: PromptVersion = None,
+) -> None:
+    """Every failed case per exact model ID: query, expected answer, answer, confidence."""
+    _report("failures", failures_markdown, final, version)
+
+
+def _report(name: str, make, final: bool, version: str | None) -> None:
+    """Print one report from the saved results and save it as Markdown. No LLM call."""
     split = "final" if final else "dev"
     try:
         cases = _cases(split)
     except CaseError as error:
         _fail(error)
-    version = prompt_version(PROMPT)
-    title = f"LLM evaluation: {split} cases"
-    text = summary_markdown(cases, read_results(results_file(split)), version, title)
-    out = RESULTS_DIR / f"{split}_summary.md"
+    version = version or prompt_version(PROMPT)
+    title = f"LLM evaluation: {split} cases" + (" (failed)" if name == "failures" else "")
+    text = make(cases, read_results(results_file(split)), version, title)
+    out = RESULTS_DIR / f"{split}_{name}_v{version}.md"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(text, encoding="utf-8")
     typer.echo(text)

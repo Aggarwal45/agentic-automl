@@ -374,3 +374,81 @@ def test_the_confirmation_shows_the_goal_words_that_ask_for_the_metric(tmp_path,
     mine = invoke("run", csv, "--query", goal, "--metric", "accuracy", "--out", out, input="n\n")
     assert "Accuracy (accuracy)" in mine.output or "accuracy (accuracy)" in mine.output
     assert "Metric asked for by" not in mine.output
+
+
+# ---------- "Did you mean ...?" (prompt version 3) ----------
+
+UNSURE = {
+    "supported": True,
+    "problem_type": "regression",
+    "target": "monthly",
+    "metric": "rmse",
+    "split": "random",
+    "confidence": 0.5,
+    "reason": "Both charge columns could be meant.",
+    "alternatives": ["total"],
+}
+
+
+def charges_csv(tmp_path) -> str:
+    rng = np.random.default_rng(4)
+    monthly = rng.uniform(20, 100, 200).round(2)
+    frame = pd.DataFrame(
+        {
+            "tenure": rng.integers(1, 70, 200),
+            "monthly": monthly,
+            "total": (monthly * rng.integers(1, 70, 200)).round(2),
+        }
+    )
+    path = tmp_path / "charges.csv"
+    frame.to_csv(path, index=False)
+    return str(path)
+
+
+def unsure_run(tmp_path, monkeypatch, input: str):
+    backend = FakeBackend([answer_for(UNSURE)])
+    monkeypatch.setattr(cli, "make_client", lambda *a, **k: LLMClient([backend]))
+    csv, out = charges_csv(tmp_path), tmp_path / "out"
+    result = invoke("run", csv, "--query", "predict the charges", "--out", str(out), input=input)
+    return result, csv, out
+
+
+def test_alternatives_are_shown_and_asked_about(tmp_path, monkeypatch):
+    result, csv, out = unsure_run(tmp_path, monkeypatch, input="\nn\n")  # Enter keeps it
+    assert result.exit_code == 0, result.output
+    assert "Other possible targets" in result.output
+    assert "Did you mean monthly or total?" in result.output
+    assert f'run {csv} --target monthly --query "predict the charges"' in result.output
+    assert not (out / "runs").exists()
+
+
+def test_choosing_an_alternative_builds_the_task_for_that_column(tmp_path, monkeypatch):
+    result, csv, _ = unsure_run(tmp_path, monkeypatch, input="total\nn\n")
+    assert result.exit_code == 0, result.output
+    assert "Understood task (decided by you)" in result.output
+    assert "You chose 'total' instead of 'monthly'." in result.output
+    assert f'run {csv} --target total --query "predict the charges"' in result.output
+    assert "--problem-type regression" in result.output and "--metric rmse" in result.output
+
+
+def test_a_column_that_was_not_offered_is_asked_again(tmp_path, monkeypatch):
+    result, csv, _ = unsure_run(tmp_path, monkeypatch, input="tenure\ntotal\nn\n")
+    assert result.exit_code == 0, result.output
+    assert "Choose one of: monthly, total" in result.output
+    assert f"run {csv} --target total" in result.output
+
+
+def test_with_yes_the_question_is_shown_and_the_llm_target_kept(tmp_path):
+    from rich.console import Console
+
+    from automl_agent.agent.planner import Planner
+    from automl_agent.schemas import TaskSpec
+
+    console = Console(record=True, width=200)
+    task = TaskSpec.model_validate(UNSURE | {"alternatives": ["total", "tenure"]})
+    planner = Planner(LLMClient([]), "predict the charges", 5000)
+    kept = cli._choose_target(console, planner, task, None, None, {}, yes=True)
+    assert kept == task and planner.decisions == []
+    text = console.export_text()
+    assert "Did you mean monthly, total or tenure?" in text
+    assert "Using 'monthly' (--yes)" in text

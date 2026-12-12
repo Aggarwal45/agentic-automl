@@ -10,6 +10,7 @@ from typer.testing import CliRunner
 from automl_agent import cli
 from automl_agent.agent.fake_llm import FakeBackend, FakeClock, rate_limit, unavailable
 from automl_agent.agent.profile_text import quote
+from automl_agent.agent.prompt_files import prompt_version
 from automl_agent.config import Settings
 from automl_agent.data.explore import load_and_clean
 from automl_agent.data.splitter import split_rows
@@ -391,8 +392,61 @@ def test_run_and_summary_with_fake_models(project, monkeypatch, settings):
     )
     result = invoke("run", "--model", "gemini")
     assert result.exit_code == 0, result.output
-    assert "c1 / gemini: y, binary, roc_auc, 0.90" in result.output
+    assert "c1 / gemini (gemini-test): y, binary, roc_auc, 0.90" in result.output
     result = invoke("summary")
     assert result.exit_code == 0, result.output
-    assert "| gemini | gemini-test | 1/1 | 100% (1/1)" in result.output
-    assert (project / "evals" / "results" / "dev_summary.md").is_file()
+    assert "| gemini-test | gemini | 1/1 | 100% (1/1)" in result.output
+    version = prompt_version("understand_task")
+    assert (project / "evals" / "results" / f"dev_summary_v{version}.md").is_file()
+
+
+def test_the_alternatives_of_an_answer_are_saved(settings, tables, tmp_path):
+    fake = FakeBackend([task(alternatives=["x"], confidence=0.5)], model="gemini-test")
+    _, [result] = run([make_case()], {"gemini": fake}, settings, tables, tmp_path)
+    assert result.alternatives == ["x"] and result.confidence == 0.5
+
+
+def test_a_new_model_behind_the_same_setting_runs_all_cases_again(settings, tables, tmp_path):
+    old = FakeBackend([task()], provider="gemini", model="gemini-old")
+    run([make_case()], {"gemini": old}, settings, tables, tmp_path)
+    new = FakeBackend([task()], provider="gemini", model="gemini-new")
+    _, results = run([make_case()], {"gemini": new}, settings, tables, tmp_path)
+    assert [(r.label, r.model) for r in results] == [
+        ("gemini", "gemini-old"),
+        ("gemini", "gemini-new"),
+    ]
+    assert len(new.requests) == 1  # the old model's answer was not reused
+
+
+def test_failures_command_lists_failed_cases_of_any_prompt_version(project, monkeypatch, settings):
+    write_cases([make_case("c1")], project / "evals/queries.jsonl")
+    fake = FakeBackend(
+        [
+            task(
+                target="x",
+                problem_type="regression",
+                metric="rmse",
+                positive_label=None,
+                split="random",
+            )
+        ],
+        provider="gemini",
+        model="gemini-test",
+    )
+    monkeypatch.setattr(
+        evals_cli,
+        "model_runs",
+        lambda settings_, choices, **k: runs_with(settings_, {"gemini": fake}),
+    )
+    assert invoke("run", "--model", "gemini").exit_code == 0
+    result = invoke("failures")
+    assert result.exit_code == 0, result.output
+    assert "## gemini-test (gemini): 1 of 1 failed" in result.output
+    assert "Query: Predict which customers will leave (y)." in result.output
+    assert "Expected: binary, target y, metric roc_auc" in result.output
+    assert "Answer: regression, target x, metric rmse" in result.output
+    assert "Confidence: 0.90" in result.output
+    version = prompt_version("understand_task")
+    assert (project / "evals" / "results" / f"dev_failures_v{version}.md").is_file()
+    older = invoke("failures", "--prompt-version", "2.1")
+    assert older.exit_code == 0 and "No results yet." in older.output

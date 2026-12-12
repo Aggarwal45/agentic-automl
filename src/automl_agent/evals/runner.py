@@ -66,6 +66,11 @@ class ModelChoice:
     provider: str
     model: str
 
+    @property
+    def shown(self) -> str:
+        """The setting and the exact model ID, for example "gemini (gemini-3.1-flash-lite)"."""
+        return f"{self.label} ({self.model})"
+
 
 def configured_models(settings: Settings, wanted: list[str] | None = None) -> list[ModelChoice]:
     """GEMINI_MODEL, GROQ_MODEL and GROQ_MODEL_2, when their key and model are set."""
@@ -221,6 +226,7 @@ class EvalResult(BaseModel):
     llm_metric: str | None = None
     confidence: float | None = None
     positive_label: str | None = None
+    alternatives: list[str] = []  # other possible targets (prompt version 3 and later)
     reason: str = ""
     problems: list[str] = []
 
@@ -293,6 +299,7 @@ def ask_case(
         result.llm_metric = answer.value.metric
         result.confidence = task.confidence
         result.positive_label = task.positive_label
+        result.alternatives = task.alternatives
         result.reason = task.reason[:MAX_REASON]
     return result
 
@@ -369,21 +376,21 @@ def run_cases(
             why = run.stop_reason()
             if why:
                 summary.stopped[label] = why
-                log(f"{label}: stopped for this session: {why}")
+                log(f"{run.choice.shown}: stopped for this session: {why}")
                 continue
             result = ask_case(run, case, tables, settings, version)
             if result is None:
                 summary.not_finished[label] = summary.not_finished.get(label, 0) + 1
-                log(f"{case.id} / {label}: not finished (limit or error), tried again next run")
+                log(f"{case.id} / {run.choice.shown}: not finished (limit or error), try later")
                 why = run.stop_reason()  # a daily limit or a broken model: stop it now
                 if why:
                     summary.stopped[label] = why
-                    log(f"{label}: stopped for this session: {why}")
+                    log(f"{run.choice.shown}: stopped for this session: {why}")
                 continue
             append_result(results_path, result)
             done.add(key)
             summary.saved[label] = summary.saved.get(label, 0) + 1
-            log(f"{case.id} / {label}: {_said(result)}")
+            log(f"{case.id} / {run.choice.shown}: {_said(result)}")
     return summary
 
 
@@ -446,7 +453,7 @@ def estimate(
         minutes = max(limiter_minutes, expected * SECONDS_PER_CALL / 60)
         sessions = max(math.ceil(expected / max_calls), math.ceil(tokens / max_tokens), 1)
         found.append(
-            Estimate(choice.label, n, n, expected, n * MAX_ATTEMPTS, tokens, minutes, sessions)
+            Estimate(choice.shown, n, n, expected, n * MAX_ATTEMPTS, tokens, minutes, sessions)
         )
     return found
 

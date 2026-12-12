@@ -211,6 +211,12 @@ ALLOWED_METRICS: dict[str, set[str]] = {
 }
 
 
+# Below this confidence the LLM says it is unsure. It must be below it when it lists
+# other columns that could also be the target (TaskSpec.alternatives).
+UNSURE_CONFIDENCE = 0.7
+MAX_ALTERNATIVES = 5
+
+
 class TaskSpec(Strict):
     supported: bool
     problem_type: ProblemType | None = None
@@ -225,11 +231,23 @@ class TaskSpec(Strict):
     split_column: str | None = None
     confidence: float = Field(ge=0, le=1)
     reason: str = Field(max_length=500)
+    # Other columns that could also be what the goal means, copied exactly. The user
+    # is asked "Did you mean ...?" before anything is trained.
+    alternatives: list[str] = Field(default_factory=list, max_length=MAX_ALTERNATIVES)
 
     @model_validator(mode="after")
     def check_complete(self) -> "TaskSpec":
         if not self.supported:
+            if self.alternatives:
+                raise ValueError("alternatives are only for supported tasks")
             return self
+        if self.target in self.alternatives or len(set(self.alternatives)) < len(self.alternatives):
+            raise ValueError("alternatives must be other columns than the target, each once")
+        if self.alternatives and self.confidence >= UNSURE_CONFIDENCE:
+            raise ValueError(
+                f"with alternatives, confidence must be below {UNSURE_CONFIDENCE}: "
+                "more than one column could match the goal"
+            )
         if not (self.problem_type and self.target and self.metric):
             raise ValueError("supported tasks need problem_type, target and metric")
         if self.metric not in ALLOWED_METRICS[self.problem_type]:

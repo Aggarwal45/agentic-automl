@@ -15,6 +15,7 @@ from rich.table import Table
 from rich.text import Text
 
 from automl_agent import __version__
+from automl_agent.agent.default_plan import task_for_column
 from automl_agent.agent.loop import AGENT_LOG_FILE, Agent, log_lines
 from automl_agent.agent.planner import Decision, Planner, PlanningError
 from automl_agent.agent.providers import check_models, make_client, setup_problems
@@ -51,7 +52,7 @@ from automl_agent.ml.train_run import (
 )
 from automl_agent.ml.trainer import ModelResult
 from automl_agent.ml.tuner import DEFAULT_TRIALS, TuningError
-from automl_agent.schemas import Metric, TaskSpec
+from automl_agent.schemas import ALLOWED_METRICS, Metric, TaskSpec
 from automl_agent.services.db import read_calls
 
 app = typer.Typer(help="Agentic AutoML command line.", no_args_is_help=True)
@@ -479,6 +480,8 @@ def _confirmed_task(console, planner, profile, data, flags, yes, command_for) ->
             )
         )
         raise typer.Exit(code=3)
+    if task.alternatives:
+        task = _choose_target(console, planner, task, profile, data, flags, yes)
     problems = check_task_against_data(task, profile, data)
     explicit = command_for(task.target, **{n: getattr(task, n) for n in TASK_FLAGS})
     if problems:
@@ -494,6 +497,37 @@ def _confirmed_task(console, planner, profile, data, flags, yes, command_for) ->
     console.print("Nothing was trained. To change the task, edit and run:")
     console.print(Text("  " + " ".join(explicit)))
     raise typer.Exit(code=0)
+
+
+def did_you_mean(task: TaskSpec) -> str:
+    """For example "Did you mean MonthlyCharges or TotalCharges?"."""
+    names = [task.target, *task.alternatives]
+    return f"Did you mean {', '.join(names[:-1])} or {names[-1]}?"
+
+
+def _choose_target(console, planner, task, profile, data, flags, yes) -> TaskSpec:
+    """The LLM saw more than one possible target: the user chooses (or --yes keeps it)."""
+    question = did_you_mean(task)
+    if yes:
+        console.print(
+            Text(f"{question} Using '{task.target}' (--yes). Give --target to choose another.")
+        )
+        return task
+    names = [task.target, *task.alternatives]
+    chosen = typer.prompt(f"{question} Column to predict", default=task.target)
+    while chosen not in names:
+        console.print(Text("Choose one of: " + ", ".join(names)))
+        chosen = typer.prompt("Column to predict", default=task.target)
+    if chosen == task.target:
+        return task
+    reason = f"You chose '{chosen}' instead of '{task.target}'."
+    new = task_for_column(chosen, profile, data, 1.0, reason)
+    if task.metric_quote and task.metric in ALLOWED_METRICS[new.problem_type]:
+        new = new.model_copy(update={"metric": task.metric, "metric_quote": task.metric_quote})
+    planner.user_task()
+    new = _with_flags(new, flags)
+    _show_task(console, new, planner.decisions[-1])
+    return new
 
 
 def _with_flags(task: TaskSpec, flags: dict) -> TaskSpec:
@@ -1032,6 +1066,8 @@ def _saved_scores(run_dir: Path) -> dict | None:
 def _show_task(console: Console, task: TaskSpec, decision: Decision) -> None:
     if decision.source == "default":
         who = "built-in rules"  # the notes below say why
+    elif decision.source == "user":
+        who = "you"
     else:
         who = f"{decision.source}, {decision.model}" + (
             " (saved answer)" if decision.from_cache else ""
@@ -1049,6 +1085,8 @@ def _show_task(console: Console, task: TaskSpec, decision: Decision) -> None:
             table.add_row("Positive class", Text(task.positive_label))
         column = f", column '{task.split_column}'" if task.split_column else ""
         table.add_row("Split", Text(f"{task.split}{column}"))
+        if task.alternatives:
+            table.add_row("Other possible targets", Text(", ".join(task.alternatives)))
     else:
         table.add_row("Supported", "no")
     table.add_row("Confidence", f"{task.confidence:.2f}")
